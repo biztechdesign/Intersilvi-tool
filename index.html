@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PrintXpand – Rosette Designer</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- Google Material Symbols. icon_names must stay in alphabetical order; add new icons here. -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=account_circle,add,arrow_forward,block,check_circle,close,content_copy,delete,download,edit,emoji_events,error,expand_less,expand_more,folder_open,format_align_center,format_align_left,format_align_right,format_bold,format_italic,image,info,library_add,military_tech,open_with,palette,redo,remove,save,share,shopping_cart,text_fields,text_rotate_vertical,text_rotation_none,texture,undo,upload,visibility,warning&display=block">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><strong>PrintXpand</strong><span id="clientName"></span></div>
+    <div class="products">
+      <a href="index.html" class="on" aria-current="page"><span class="ms" aria-hidden="true">military_tech</span> Rosette</a>
+      <a href="trophy.html"><span class="ms" aria-hidden="true">emoji_events</span> Trophy</a>
+    </div>
+    <nav>
+      <button data-action="undo" id="undoBtn" title="Undo (Ctrl+Z)"><span class="ms" aria-hidden="true">undo</span><span class="label">Undo</span></button>
+      <button data-action="redo" id="redoBtn" title="Redo (Ctrl+Y)"><span class="ms" aria-hidden="true">redo</span><span class="label">Redo</span></button>
+      <button data-action="view" title="View"><span class="ms" aria-hidden="true">visibility</span><span class="label">View</span></button>
+      <button data-action="share" title="Share"><span class="ms" aria-hidden="true">share</span><span class="label">Share</span></button>
+      <button data-action="save" title="Save"><span class="ms" aria-hidden="true">save</span><span class="label">Save</span></button>
+      <button data-action="download" title="Download"><span class="ms" aria-hidden="true">download</span><span class="label">Download</span></button>
+      <button data-action="designs" title="My designs"><span class="ms" aria-hidden="true">account_circle</span><span class="label">My designs</span></button>
+      <button data-action="cart" title="Cart"><span class="ms" aria-hidden="true">shopping_cart</span><span class="label">Cart</span> <b class="badge" id="cartCount">0</b></button>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <section class="panel" id="partsPanel">
+      <h2>1. Choose part</h2>
+      <p class="hint">Click a part in the preview or choose from the list below.</p>
+      <div class="parts" id="parts"></div>
+      <button class="wide" data-action="toggleParts" id="toggleParts"></button>
+    </section>
+
+    <section class="stage">
+      <div class="canvas" id="canvas"><div id="preview"></div></div>
+      <div class="zoom">
+        <button data-action="zoomOut" aria-label="Zoom out"><span class="ms" aria-hidden="true">remove</span></button>
+        <span id="zoomLabel">100%</span>
+        <button data-action="zoomIn" aria-label="Zoom in"><span class="ms" aria-hidden="true">add</span></button>
+      </div>
+      <p class="hint"><span class="ms" aria-hidden="true">open_with</span> Drag text, logo or motif to move it on its part.</p>
+    </section>
+
+    <section class="panel" id="editor">
+      <h2 id="editorTitle"></h2>
+      <div class="tabs" id="tabs"></div>
+      <div id="tabBody"></div>
+    </section>
+  </main>
+
+  <footer class="summary">
+    <div><small>Model</small><strong id="modelName"></strong></div>
+    <div class="opt"><small>Size</small><span id="modelSize"></span></div>
+    <label><small>Quantity</small><input type="number" id="qty" min="1" max="999" value="1"></label>
+    <div class="opt"><small>Price per piece</small><span id="unitPrice"></span></div>
+    <div><small>Total price</small><strong class="total" id="totalPrice"></strong></div>
+    <button class="primary" data-action="addToCart"><span class="ms" aria-hidden="true">shopping_cart</span> Add to cart <span class="ms" aria-hidden="true">arrow_forward</span></button>
+  </footer>
+
+  <dialog id="modal">
+    <div class="modal-head"><h2 id="modalTitle"></h2><button data-action="closeModal" aria-label="Close"><span class="ms" aria-hidden="true">close</span></button></div>
+    <div id="modalBody"></div>
+  </dialog>
+  <div class="toast" id="toast" role="status"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
