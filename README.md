@@ -3,7 +3,7 @@
 Plain HTML/CSS/JavaScript. No install or build step: open `index.html` (rosette) or
 `trophy.html` (trophy) in Chrome, Edge or Firefox. Switch between them in the header.
 
-Interface icons are Google Material Symbols, loaded from Google Fonts, so an internet
+Interface icons are Google Material Symbols Rounded and the Manrope font, loaded from Google Fonts, so an internet
 connection is needed for them. The motifs that print on the products are separate vector shapes.
 
 ## Files

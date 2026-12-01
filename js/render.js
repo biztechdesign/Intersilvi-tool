@@ -186,7 +186,7 @@
 
     if (options.selected && design.parts[options.selected].enabled) {
       const p = part(options.selected);
-      const style = 'fill="none" stroke="#1456e0" stroke-width="4" stroke-dasharray="12 8" pointer-events="none"';
+      const style = 'fill="none" stroke="#1E3A78" stroke-width="4" stroke-dasharray="12 8" pointer-events="none"';
       body += p.radius ? `<circle cx="${CX}" cy="${CY}" r="${p.radius + 3}" ${style}/>` : `<path d="${p.shape}" ${style}/>`;
     }
 
