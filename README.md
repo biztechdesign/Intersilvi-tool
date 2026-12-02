@@ -19,6 +19,8 @@ connection is needed for them. The motifs that print on the products are separat
 | `js/common.js` | Storage, dialogs, share link, PNG download |
 | `css/styles.css` | Desktop and mobile layout for both |
 
+When a script or style changes, raise the `?v=` number on the links in both pages, so browsers don't mix old and new files.
+
 ## Rosette designer
 
 - 12 parts (6 optional): colour, repeating pattern, motifs, text and logo per part
