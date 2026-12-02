@@ -1,6 +1,7 @@
 /* Trophy designer: product data, drawing, editor and actions. */
 (function () {
   const { $, icon, toast, list, write, openModal } = PX.ui;
+  const { money, quantity, totals, uploadField, tabButtons } = PX.dialogs;
   const { esc } = PX.render;
   const C = PX.config;
   const clone = o => JSON.parse(JSON.stringify(o));
@@ -55,7 +56,7 @@
     if (l) {
       const src = typeof l.src === 'string' && /^data:image\/(png|jpeg|svg\+xml);base64,[a-z0-9+/=]+$/i.test(l.src) ? l.src : null;
       const sample = own(PX.sampleLogos, l.sample) ? l.sample : null;
-      if (src || sample) d.logo = { src, sample: src ? null : sample, scale: num(l.scale, 50, 130, 100) };
+      if (src || sample) d.logo = { src, sample: src ? null : sample, description: src && typeof l.description === 'string' ? l.description.slice(0, 100) : '', scale: num(l.scale, 50, 130, 100) };
     }
     d.motif = own(PX.motifs, raw.motif) ? raw.motif : null;
     return d;
@@ -64,9 +65,11 @@
   /* Rows of "different texts", or the single design when there are none. */
   const lines = d => d.variants.length ? d.variants : [{ size: d.size, qty: d.quantity }];
   const unitPrice = (d, cm = d.size) => sizeInfo(cm).price + (d.method === 'cmyk' ? T.fullColourExtra : 0);
-  const totalPrice = d => lines(d).reduce((sum, l) => sum + unitPrice(d, l.size) * l.qty, 0);
+  /* All amounts for a design. Product and printing exclude tax. */
+  const prices = d => totals(
+    lines(d).reduce((sum, l) => sum + sizeInfo(l.size).price * l.qty, 0),
+    d.method === 'cmyk' ? T.fullColourExtra * count(d) : 0);
   const count = d => lines(d).reduce((sum, l) => sum + l.qty, 0);
-  const money = v => `${v.toFixed(2)} ${C.currency}`;
 
   /* ---------- drawing ---------- */
 
@@ -190,8 +193,7 @@
       <h3>Plate colour</h3><div class="swatches">${Object.entries(T.plates).map(([k, [name, stops]]) =>
         `<button class="swatch ${design.plate === k ? 'on' : ''}" data-action="plate" data-value="${k}"><i style="background:linear-gradient(110deg,${stops.join(',')})"></i><span>${name}</span></button>`).join('')}</div>`;
 
-    $('tabs').innerHTML = [['text', 'Text', 'text_fields'], ['logo', 'Logo', 'image'], ['motif', 'Motif', 'star']]
-      .map(([k, n, i]) => choice('tab', k, tab === k, `${icon(i)} ${n}`)).join('');
+    $('tabs').innerHTML = tabButtons([['text', 'Text', 'text_fields'], ['logo', 'Logo', 'image'], ['motif', 'Motif', 'star']], tab);
 
     const none = (action, on) => choice(action, '', on, icon('block')).replace('class="', 'title="None" class="icon ');
     const art = (action, key, label, shapes, on) =>
@@ -208,11 +210,10 @@
         <label class="field">Text size: <output>${t.scale}</output>%<input type="range" data-text="scale" min="50" max="150" step="5" value="${t.scale}"></label>
         ${design.method === 'cmyk' ? `<label class="field">Print colour<input type="color" data-text="colour" value="${t.colour}"></label>` : ''}`,
       logo: () => `
-        <label class="upload">${icon('upload')} <b>Upload new logo</b><small>PNG, JPG or SVG, max ${C.maxLogoBytes / 1048576} MB. Engraving needs a transparent background.</small>
-          <input type="file" id="logoFile" accept="image/png,image/jpeg,image/svg+xml" hidden></label>
+        ${uploadField('Engraving needs a transparent background.')}
         <div class="icons">${none('logo', !l)}
           ${Object.entries(PX.sampleLogos).map(([k, v]) => art('logo', k, k, v, l?.sample === k)).join('')}
-          ${l?.src ? `<button class="icon on" title="Your upload"><img src="${esc(l.src)}" alt="Your uploaded logo"></button>` : ''}</div>
+          ${l?.src ? `<button class="icon on" title="Your upload"><img src="${esc(l.src)}" alt="${esc(l.description || 'Your uploaded logo')}"></button>` : ''}</div>
         ${l ? `<label class="field">Logo size: <output>${l.scale}</output>%<input type="range" id="logoScale" min="50" max="130" step="5" value="${l.scale}"></label>` : ''}`,
       motif: () => `<div class="icons">${none('motif', !design.motif)}
         ${Object.entries(PX.motifs).map(([k, v]) => art('motif', k, v[0], v[1], design.motif === k)).join('')}</div>`
@@ -226,7 +227,7 @@
     $('qty').title = multi ? 'Set by the list of different texts' : '';
     $('modelName').textContent = multi ? `${T.name}, ${design.variants.length} texts` : `${T.name}, ${design.size} cm`;
     $('unitPrice').textContent = multi ? 'Varies by size' : money(unitPrice(design));
-    $('totalPrice').textContent = money(totalPrice(design));
+    PX.dialogs.renderPrices(prices(design), count(design));
     $('cartCount').textContent = list('px.trophy.cart').length;
   }
 
@@ -249,26 +250,51 @@
   function showCart() {
     const items = list('px.trophy.cart').map(it => sanitize(it.design));
     openModal('Trophy cart', items.length
-      ? items.map((d, i) => `<div class="item">${thumb(d, 'ct' + i)}<div><b>${T.name}</b><br>${count(d)} pcs · ${money(totalPrice(d))}</div>
+      ? items.map((d, i) => `<div class="item">${thumb(d, 'ct' + i)}<div><b>${T.name}</b><br>${count(d)} pcs · ${money(prices(d).total)} incl. tax</div>
           <button data-action="openCart" data-value="${i}">${icon('edit')} Edit copy</button>
           <button data-action="removeCart" data-value="${i}" title="Remove" aria-label="Remove">${icon('delete')}</button></div>`).join('')
-        + `<p class="total">Total: ${money(items.reduce((s, d) => s + totalPrice(d), 0))}</p><p class="hint">Checkout is not part of this prototype.</p>`
+        + `<p class="total">Total price, incl. tax: ${money(items.reduce((s, d) => s + prices(d).total, 0))}</p><p class="hint">Checkout is not part of this prototype.</p>`
       : '<p>Your cart is empty.</p>');
   }
 
+  function showAddToCart() {
+    const bySize = T.sizes.map(s => [s.cm, lines(design).filter(l => l.size === s.cm).reduce((sum, l) => sum + l.qty, 0)]).filter(x => x[1]);
+    const printed = design.text.value.trim() || design.logo || design.motif;
+    const cmyk = design.method === 'cmyk';
+    PX.dialogs.addToCart({
+      specs: [
+        ['Size', bySize.map(([cm, n]) => bySize.length > 1 ? `${cm} cm × ${n}` : `${cm} cm`).join(', ')],
+        ['Printing method', cmyk ? 'Full colour' : 'Laser engraving'],
+        ['Plate colour', T.plates[design.plate][0]]
+      ],
+      colours: !printed ? [] : cmyk
+        ? [{ name: C.printColours.cmyk.name, background: 'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)' }]
+        : [{ name: C.printColours.black.name, background: C.printColours.black.stops[0] }],
+      price: prices(design),
+      onConfirm: () => {
+        const items = list('px.trophy.cart');
+        items.push({ design: clone(design) });
+        if (write('px.trophy.cart', items)) { renderSummary(); toast('Added to cart'); }
+      }
+    });
+  }
+
   /* Different texts: one row per text, with its own size and quantity. */
-  let rows = [];
-  function showRows() {
-    openModal('Trophies with different texts', rows.map((r, i) => `
-      <div class="variant" data-row="${i}">
-        <select data-field="size" aria-label="Size">${T.sizes.map(s => `<option value="${s.cm}" ${s.cm === r.size ? 'selected' : ''}>${s.cm} cm</option>`).join('')}</select>
-        <textarea data-field="text" rows="2" maxlength="${T.maxLength}" aria-label="Text">${esc(r.text)}</textarea>
-        <input type="number" data-field="qty" min="1" max="999" value="${r.qty}" aria-label="Quantity">
-        <button data-action="removeRow" data-value="${i}" title="Remove row" aria-label="Remove row">${icon('delete')}</button>
-      </div>`).join('') + `
-      <button data-action="addRow">${icon('add')} Add row</button>
-      <button class="wide blue" data-action="applyRows">Apply</button>
-      <p class="hint">All rows share the font, plate, logo and motif of this design. Remove every row to go back to one text.</p>`);
+  function showVariants() {
+    const text = design.text.value;
+    PX.dialogs.showTexts({
+      hint: 'All trophies share the font, plate, logo and motif of this design.',
+      rows: design.variants.length ? design.variants : [{ size: design.size, text, qty: design.quantity }], locked: !!text.trim(),
+      sizes: T.sizes.map(s => s.cm), maxLines: T.maxLines, maxLength: T.maxLength, maxRows: 100, filename: 'trophy-texts.csv',
+      onSubmit: (rows, single) => {
+        design.text.value = single.text;
+        design.size = single.size;
+        if (!rows.length) design.quantity = single.qty;
+        design.variants = rows;
+        changed();
+        if (rows.length) toast(`${count(design)} trophies with ${rows.length} different texts. The preview shows the first.`);
+      }
+    });
   }
 
   /* ---------- actions ---------- */
@@ -302,26 +328,11 @@
     designs: showDesigns,
     openDesign: v => { design = sanitize(list('px.trophy.designs')[v]?.design); $('modal').close(); changed(); },
     deleteDesign: v => { const items = list('px.trophy.designs'); items.splice(Number(v), 1); write('px.trophy.designs', items); showDesigns(); },
-    addToCart: () => {
-      const items = list('px.trophy.cart');
-      items.push({ design: clone(design) });
-      if (write('px.trophy.cart', items)) { renderSummary(); toast('Added to cart'); }
-    },
+    addToCart: showAddToCart,
     cart: showCart,
     openCart: v => { design = sanitize(list('px.trophy.cart')[v]?.design); $('modal').close(); changed(); },
     removeCart: v => { const items = list('px.trophy.cart'); items.splice(Number(v), 1); write('px.trophy.cart', items); showCart(); renderSummary(); },
-    variants: () => {
-      rows = design.variants.length ? clone(design.variants) : [{ size: design.size, text: design.text.value, qty: design.quantity }];
-      showRows();
-    },
-    addRow: () => { if (rows.length < 100) { rows.push({ size: design.size, text: '', qty: 1 }); showRows(); } },
-    removeRow: v => { rows.splice(Number(v), 1); showRows(); },
-    applyRows: () => {
-      design.variants = rows.map(r => ({ ...r, text: clampText(r.text) }));
-      if (rows.length) { design.text.value = design.variants[0].text; design.size = design.variants[0].size; }
-      $('modal').close();
-      changed();
-    },
+    variants: showVariants,
     closeModal: () => $('modal').close()
   };
 
@@ -335,13 +346,7 @@
   // Live updates while typing or sliding; the panel is not rebuilt, so focus is kept.
   document.addEventListener('input', e => {
     const el = e.target;
-    const row = el.closest('[data-row]');
-    if (row) {
-      const field = el.dataset.field;
-      rows[row.dataset.row][field] = field === 'text' ? el.value : field === 'size' ? Number(el.value)
-        : Math.min(999, Math.max(1, Math.round(Number(el.value)) || 1));
-      return;
-    }
+    if (el.closest('dialog')) return;
     if (el.id === 'textValue') {
       const parts = el.value.split('\n');
       if (parts.length > T.maxLines) el.value = parts.slice(0, T.maxLines).join('\n');
@@ -360,23 +365,20 @@
 
   document.addEventListener('change', e => {
     const el = e.target;
-    if (el.closest('[data-row]')) return;
+    if (el.closest('dialog')) return;
     if (el.id === 'qty') {
-      design.quantity = Math.min(999, Math.max(1, Math.round(Number(el.value)) || 1));
+      design.quantity = quantity(el.value);
       renderSummary();
     }
-    if (el.id === 'logoFile') return uploadLogo(el.files[0]);
+    if (el.id === 'logoFile') { uploadLogo(el.files[0]); el.value = ''; return; }
     commit();
   });
 
   function uploadLogo(file) {
-    if (!file) return;
-    if (!['image/png', 'image/jpeg', 'image/svg+xml'].includes(file.type)) return toast('Please choose a PNG, JPG or SVG file');
-    if (file.size > C.maxLogoBytes) return toast(`File is larger than ${C.maxLogoBytes / 1048576} MB`);
-    const reader = new FileReader();
-    reader.onload = () => { design.logo = { sample: null, src: reader.result, scale: 100 }; changed(); };
-    reader.onerror = () => toast('Could not read the file');
-    reader.readAsDataURL(file);
+    PX.dialogs.uploadImage(file, {
+      fullColour: design.method === 'cmyk', reason: 'Not available with laser engraving, which is one colour. Choose Full colour to keep the original colours.',
+      onPlace: image => { design.logo = { sample: null, ...image, scale: design.logo?.scale || 100 }; changed(); }
+    });
   }
 
   $('clientName').textContent = C.client;

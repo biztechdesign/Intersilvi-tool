@@ -12,6 +12,8 @@ connection is needed for them. The motifs that print on the products are separat
 |---|---|
 | `js/config.js` | Rosette parts, colours, motifs, patterns, fonts, prices |
 | `js/render.js` | Draws a rosette as SVG |
+| `js/image.js` | Background removal and colour reduction for uploaded images |
+| `js/dialogs.js` | Popups and price breakdown for both editors |
 | `js/app.js` | Rosette editor |
 | `js/trophy.js` | Trophy data, drawing and editor |
 | `js/common.js` | Storage, dialogs, share link, PNG download |
@@ -19,30 +21,34 @@ connection is needed for them. The motifs that print on the products are separat
 
 ## Rosette designer
 
-- 12 parts (6 optional): colour, motif, repeating pattern, text and logo per part
+- 12 parts (6 optional): colour, repeating pattern, motifs, text and logo per part
+- Motifs can be flipped, rotated and duplicated
 - Drag text, logo or motif on the preview
 - Full-colour (CMYK) logo on the centre disc only
-- Several rosettes with different texts
+- Several rosettes with different texts and quantities, with CSV upload and download
 
 ## Trophy designer
 
 - 4 sizes, laser engraving or full colour, 3 plate colours
 - Text, logo and motif on the engraving plate, with plate zoom
-- Several trophies with different text, size and quantity
+- Several trophies with different text, size and quantity, with CSV upload and download
 
 ## Both
+
+The bottom bar shows a price breakdown with tax. Add to cart opens a summary; for rosettes it also asks for tassels,
+fastener and cut type. Uploaded images can have their background or white removed and their colours reduced.
 
 Undo/redo, preview, share link, save, PNG download, cart. On phones and tablets the
 preview stays pinned at the top while the controls scroll.
 
 ## Limits of the prototype
 
-- Prices are sample values (`js/config.js`, and the top of `js/trophy.js`).
+- Prices, the 25% tax rate and the fastener and cut type choices are sample values (`js/config.js`, and the top of `js/trophy.js`).
 - Designs and carts are stored only in the current browser, with a separate cart per product.
   There is no login, server or checkout.
 - Products are drawn illustrations, not photographic renders.
 - PNG download is a screen preview, not a print-ready production file.
-- Not built yet from the mockups: PDF logo upload, CSV import of texts, trophy medallions,
+- Not built yet from the mockups: PDF logo upload, trophy medallions,
   glass awards, medals, other languages and the shop pages.
 - Tested in Chrome (desktop size and an emulated 390 px phone), not on real devices.
 

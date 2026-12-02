@@ -6,7 +6,7 @@ PX.config = {
   client: 'Inter Silvi',
   model: { name: 'Champion Rosette', size: 'Ø 14 cm / Length 40 cm' },
   currency: '€',
-  pricing: { base: 12.5, extraPart: 1.0, fullColourLogo: 1.5 },
+  pricing: { base: 12.5, extraPart: 1.0, fullColourLogo: 1.5, taxRate: 0.25 },
   maxTextLines: 3,
   maxTextLength: 90,
   maxLogoBytes: 2 * 1024 * 1024,
@@ -33,6 +33,14 @@ PX.config = {
     cmyk: { name: 'Full colour (CMYK)' }
   },
   fonts: ['Times New Roman', 'Georgia', 'Arial', 'Verdana', 'Trebuchet MS', 'Courier New', 'Brush Script MT'],
+
+  // Choices in the Add to cart dialog; the first value is the default.
+  // Tassels come from the website's colour chart. Fastener and cut type values are samples.
+  cartOptions: [
+    { id: 'tassels', name: 'Tassels', values: ['None', 'Dark cerise', 'Heather', 'Silver', 'Cerise', 'Bronze', 'Gold', 'Rainbow', 'Green', 'Aqua'] },
+    { id: 'fastener', name: 'Fastener', values: ['None', 'Safety pin', 'Clip', 'Hook'] },
+    { id: 'cutType', name: 'Cut type', values: ['None', 'Straight', 'Diagonal', 'V-cut'] }
+  ],
 
   // fullColour: whether a logo may be printed in CMYK on this part.
   parts: [

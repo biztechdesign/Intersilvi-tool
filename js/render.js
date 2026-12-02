@@ -51,10 +51,15 @@
 
   const paint = (colour, uid) => colour === 'cmyk' ? '#141414' : `url(#${uid}-p-${colour})`;
 
-  function motifSvg(key, x, y, size, colour, uid) {
+  function motifSvg(m, x, y, size, uid, active) {
     const k = size / 100;
-    return `<g transform="translate(${x - size / 2} ${y - size / 2}) scale(${k})" fill="${paint(colour, uid)}">${PX.motifs[key][1]}</g>`;
+    return `<g transform="translate(${x} ${y}) rotate(${m.rotate}) scale(${m.flipX ? -k : k} ${m.flipY ? -k : k}) translate(-50 -50)" fill="${paint(m.print, uid)}">${PX.motifs[m.key][1]}` +
+      (active ? '<rect x="-4" y="-4" width="108" height="108" fill="none" stroke="#1E3A78" stroke-width="3" stroke-dasharray="8 6"/>' : '') + '</g>';
   }
+
+  /* All motifs of a part start from the same spot; each has its own offset. */
+  const motifsSvg = (p, d, x, y, size, uid, active) =>
+    d.motifs.map((m, i) => movable('motif', p.id, m, motifSvg(m, x, y, size, uid, m === active), i)).join('');
 
   function logoSvg(logo, x, y, size, uid, maskId) {
     const left = x - size / 2, top = y - size / 2;
@@ -81,12 +86,12 @@
   const textAttrs = (t, size, uid) =>
     `font-family="${esc(t.font)}" font-size="${size.toFixed(1)}" font-weight="${t.bold ? 700 : 400}" font-style="${t.italic ? 'italic' : 'normal'}" fill="${paint(t.print, uid)}"`;
 
-  function movable(kind, partId, offset, inner) {
-    return `<g class="movable" data-part="${partId}" data-kind="${kind}" transform="translate(${offset.dx} ${offset.dy})">${inner}</g>`;
+  function movable(kind, partId, offset, inner, index) {
+    return `<g class="movable" data-part="${partId}" data-kind="${kind}"${index === undefined ? '' : ` data-index="${index}"`} transform="translate(${offset.dx} ${offset.dy})">${inner}</g>`;
   }
 
   /* Rings: text follows an arc, logo and motif sit at the bottom of the band. */
-  function ringContent(p, d, uid) {
+  function ringContent(p, d, uid, active) {
     let out = '';
     const band = 38;
     const t = d.text;
@@ -101,12 +106,12 @@
     }
     const y = CY + p.arcRadius;
     if (d.logo) out += movable('logo', p.id, d.logo, logoSvg(d.logo, CX, y, Math.min(d.logo.size * C.unitsPerMm, band), uid, `${uid}-m-${p.id}`));
-    if (d.motif) out += movable('motif', p.id, d.motif, motifSvg(d.motif.key, d.logo ? CX + 45 : CX, y - (d.logo ? 8 : 0), band, d.motif.print, uid));
+    out += motifsSvg(p, d, d.logo ? CX + 45 : CX, y - (d.logo ? 8 : 0), band, uid, active);
     return out;
   }
 
   /* Disc, ribbons and bands: logo, text and motif stacked and centred in the part's box. */
-  function boxContent(p, d, uid) {
+  function boxContent(p, d, uid, active) {
     const box = p.type === 'disc' ? { x: CX, y: CY, w: 140, h: 150 } : p.box;
     const horizontalPart = box.w > box.h;
     const t = d.text;
@@ -136,9 +141,9 @@
         }
       });
     }
-    if (d.motif) {
+    if (d.motifs.length) {
       const size = Math.min(box.w * 0.6, box.h * 0.8, 90);
-      items.push({ kind: 'motif', data: d.motif, h: size, draw: (x, y) => motifSvg(d.motif.key, x, y, size, d.motif.print, uid) });
+      items.push({ kind: 'motif', h: size, draw: (x, y) => motifsSvg(p, d, x, y, size, uid, active) });
     }
     if (!items.length) return '';
 
@@ -149,7 +154,8 @@
     const placed = items.map(item => {
       const cy = y + item.h / 2;
       y += item.h + gap;
-      return movable(item.kind, p.id, item.data, item.draw(box.x, cy));
+      const drawn = item.draw(box.x, cy);
+      return item.kind === 'motif' ? drawn : movable(item.kind, p.id, item.data, drawn);
     }).join('');
     return k < 1 ? `<g transform="translate(${box.x} ${box.y}) scale(${k.toFixed(3)}) translate(${-box.x} ${-box.y})">${placed}</g>` : placed;
   }
@@ -159,7 +165,7 @@
     return `<rect x="0" y="0" width="600" height="1240" fill="url(#${uid}-t-${p.id})" opacity="0.8" clip-path="url(#${uid}-c-${p.id})" pointer-events="none"/>`;
   }
 
-  /* options: uid (unique id prefix), selected (part id to outline) */
+  /* options: uid (unique id prefix), selected (part id to outline), motif (motif object to outline) */
   function svg(design, options = {}) {
     const uid = options.uid || 'px';
     let defs = '', body = '';
@@ -180,7 +186,7 @@
         defs += `<pattern id="${uid}-t-${id}" patternUnits="userSpaceOnUse" width="60" height="60">` +
           `<g transform="scale(0.6)" fill="${ink}">${PX.patterns[d.pattern.key][1]}</g></pattern>`;
       }
-      const content = p.type === 'ring' ? ringContent(p, d, uid) : boxContent(p, d, uid);
+      const content = p.type === 'ring' ? ringContent(p, d, uid, options.motif) : boxContent(p, d, uid, options.motif);
       body += `<g class="part" data-part="${id}">${partShape(p, d.colour, uid)}${tiled(p, d, uid)}${content}</g>`;
     }
 

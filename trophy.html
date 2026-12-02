@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <!-- Google Material Symbols. icon_names must stay in alphabetical order; add new icons here. -->
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,300,0,0&icon_names=account_circle,add,arrow_forward,block,bolt,check_circle,close,content_copy,delete,download,edit,emoji_events,folder_open,format_align_center,format_align_left,format_align_right,image,info,library_add,military_tech,palette,redo,remove,restart_alt,save,share,shopping_cart,star,text_fields,undo,upload,visibility,zoom_in,zoom_out&display=block">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,300,0,0&icon_names=add,arrow_forward,block,bolt,check,check_circle,chevron_right,close,content_copy,delete,download,edit,emoji_events,error,folder_open,format_align_center,format_align_left,format_align_right,image,info,library_add,military_tech,palette,redo,remove,restart_alt,save,share,shopping_cart,star,text_fields,undo,upload,visibility,zoom_in,zoom_out&display=block">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="css/styles.css">
 </head>
@@ -27,7 +27,6 @@
       <button data-action="share" title="Share"><span class="ms" aria-hidden="true">share</span><span class="label">Share</span></button>
       <button data-action="save" title="Save"><span class="ms" aria-hidden="true">save</span><span class="label">Save</span></button>
       <button data-action="download" title="Download"><span class="ms" aria-hidden="true">download</span><span class="label">Download</span></button>
-      <button data-action="designs" title="My designs"><span class="ms" aria-hidden="true">account_circle</span><span class="label">My designs</span></button>
       <button data-action="cart" title="Cart"><span class="ms" aria-hidden="true">shopping_cart</span><span class="label">Cart</span> <b class="badge" id="cartCount">0</b></button>
     </nav>
   </header>
@@ -49,22 +48,25 @@
       <h2>2. Printing method</h2>
       <div id="method"></div>
       <h2>3. Add your design</h2>
-      <div class="tabs three" id="tabs"></div>
-      <div id="tabBody"></div>
+      <div class="tabs three" id="tabs" role="tablist" aria-label="Design options"></div>
+      <div id="tabBody" role="tabpanel"></div>
       <div class="callout"><b>Several trophies with different texts?</b>
-        <button class="wide blue" data-action="variants"><span class="ms" aria-hidden="true">library_add</span> Add different texts</button></div>
+        <button class="wide blue" data-action="variants"><span class="ms" aria-hidden="true">library_add</span> Same design, different texts <span class="ms" aria-hidden="true">arrow_forward</span></button></div>
     </section>
   </main>
 
   <footer class="summary">
     <div><small>Model</small><strong id="modelName"></strong></div>
     <label><small>Quantity</small><input type="number" id="qty" min="1" max="999" value="1"></label>
-    <div class="opt"><small>Price per piece</small><span id="unitPrice"></span></div>
-    <div><small>Total, excl. VAT</small><strong class="total" id="totalPrice"></strong></div>
+    <div class="opt"><small>Price per piece, excl. tax</small><span id="unitPrice"></span></div>
+    <div><small>Total price<span class="opt">, incl. tax</span></small>
+      <div class="total-row"><strong class="total" id="totalPrice"></strong>
+        <button id="priceInfoBtn" data-do="priceInfo" title="Price details" aria-label="Price details" aria-expanded="false" aria-controls="priceInfo"><span class="ms" aria-hidden="true">info</span></button>
+        <div class="popover" id="priceInfo" hidden><dl id="priceLines"></dl></div></div></div>
     <button class="primary" data-action="addToCart"><span class="ms" aria-hidden="true">shopping_cart</span> Add to cart <span class="ms" aria-hidden="true">arrow_forward</span></button>
   </footer>
 
-  <dialog id="modal">
+  <dialog id="modal" aria-labelledby="modalTitle">
     <div class="modal-head"><h2 id="modalTitle"></h2><button data-action="closeModal" aria-label="Close"><span class="ms" aria-hidden="true">close</span></button></div>
     <div id="modalBody"></div>
   </dialog>
@@ -73,6 +75,8 @@
   <script src="js/config.js"></script>
   <script src="js/render.js"></script>
   <script src="js/common.js"></script>
+  <script src="js/image.js"></script>
+  <script src="js/dialogs.js"></script>
   <script src="js/trophy.js"></script>
 </body>
 </html>
