@@ -26,7 +26,7 @@ When a script or style changes, raise the `?v=` number on the links in both page
 - 12 parts (6 optional): colour, repeating pattern, motifs, text and logo per part
 - Motifs can be flipped, rotated and duplicated
 - Drag text, logo or motif on the preview
-- Full-colour (CMYK) logo on the centre disc only
+- Uploaded logos can print in full colour (CMYK) on every part
 - Several rosettes with different texts and quantities, with CSV upload and download
 
 ## Trophy designer
@@ -46,7 +46,7 @@ preview stays pinned at the top while the controls scroll.
 
 ## Limits of the prototype
 
-- Prices, the 25% tax rate and the fastener and cut type choices are sample values (`js/config.js`, and the top of `js/trophy.js`).
+- Prices, the 25% tax rate, the upload accounts and the fastener and cut type choices are sample values (`js/config.js`, and the top of `js/trophy.js`).
 - Designs and carts are stored only in the current browser, with a separate cart per product.
   There is no login, server or checkout.
 - Products are drawn illustrations, not photographic renders.

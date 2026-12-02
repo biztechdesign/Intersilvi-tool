@@ -320,11 +320,12 @@ dialog input[type=text]:focus-visible, dialog .texts-form input[type=number]:foc
 /* Checkbox and radio: 20px box, navy when checked with a white check or ring */
 .check input, .option input[type=radio] { appearance: none; display: grid; place-items: center; flex: none; width: 20px; height: 20px; margin: 2px 0 0; border: 1.5px solid var(--ds-color-line-input); background: var(--ds-color-surface); cursor: pointer; transition: background-color var(--ds-duration-fast) var(--ds-ease-standard), border-color var(--ds-duration-fast) var(--ds-ease-standard); }
 .check input { border-radius: var(--ds-radius-sm); }
+.check input[type=radio] { border-radius: var(--ds-radius-pill); }
 .option input[type=radio] { border-radius: var(--ds-radius-pill); }
 @media (hover: hover) { .check:hover input, .option:hover input[type=radio] { border-color: var(--ds-color-fg-secondary); } }
 .check input:checked, .option input[type=radio]:checked { border-color: var(--ds-color-selected); background: var(--ds-color-selected); }
-.check input:checked::after { content: "check"; font: 14px/1 "Material Symbols Rounded"; font-feature-settings: "liga"; color: var(--ds-color-fg-inverse); }
-.option input[type=radio]:checked { box-shadow: inset 0 0 0 4px var(--ds-color-selected), inset 0 0 0 6px var(--ds-color-surface); }
+.check input[type=checkbox]:checked::after { content: "check"; font: 14px/1 "Material Symbols Rounded"; font-feature-settings: "liga"; color: var(--ds-color-fg-inverse); }
+.check input[type=radio]:checked, .option input[type=radio]:checked { box-shadow: inset 0 0 0 4px var(--ds-color-selected), inset 0 0 0 6px var(--ds-color-surface); }
 .check input[aria-invalid=true] { border-color: var(--ds-color-status-error); box-shadow: 0 0 0 1px var(--ds-color-status-error); }
 .check { display: flex; gap: 12px; align-items: flex-start; min-height: var(--ctl-md); padding: 10px 0; font-size: 16px; cursor: pointer; }
 
@@ -382,7 +383,7 @@ dialog input[type=text]:focus-visible, dialog .texts-form input[type=number]:foc
 .choice:disabled > :not(span:nth-child(2)), .choice:disabled b { opacity: .5; }
 dialog:has(.convert-form) { width: min(820px, 94vw); }
 .convert-body { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
-.convert-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.convert-form fieldset, .upload-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 /* The preview stays in view while the choices scroll */
 .checker { position: sticky; top: 0; align-self: start; display: grid; place-items: center; min-height: 260px; padding: 16px; border: 1px solid var(--ds-color-line); border-radius: var(--ds-radius-lg); background: var(--squares) 0 0 / 20px 20px; }
 .checker canvas { display: block; min-width: 0; max-width: 100%; max-height: 340px; }
@@ -406,7 +407,17 @@ label.option { cursor: pointer; }
 /* Colour editor: swatch groups (32px discs), then the picker */
 .convert-form .discs { display: flex; flex-wrap: wrap; margin-bottom: 16px; }
 .discs legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 600; letter-spacing: 0.01em; }
-.discs legend b { font-size: 16px; letter-spacing: 0; }
+.upload-form .accounts { margin-bottom: 12px; }
+.accounts .legend { padding: 0; margin: 0; }
+#removeError:not(:empty) { margin: 0 0 12px; }
+/* Title on the left, five discs per row on the right */
+.change-colour { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.change-colour p { margin: 0; white-space: nowrap; }
+.change-colour b { margin-left: 4px; font-size: 16px; }
+.convert-form .change-colour .discs { flex: none; width: 180px; margin: 0; }
+.change-colour .discs label { width: 36px; height: 36px; }
+.change-colour input:checked + .disc { display: grid; place-items: center; width: 28px; height: 28px; }
+.change-colour input:checked + .disc::after { content: "check"; font: 18px/1 "Material Symbols Rounded"; font-feature-settings: "liga"; color: var(--ds-color-fg-inverse); text-shadow: 0 0 2px var(--ds-color-fg), 0 0 3px var(--ds-color-fg); }
 .discs label { position: relative; display: grid; place-items: center; width: 42px; height: 42px; cursor: pointer; }
 .discs .disc, .picker-row .disc { width: 32px; height: 32px; }
 .discs .disc { transition: box-shadow var(--ds-duration-fast) var(--ds-ease-standard); }
@@ -414,6 +425,7 @@ label.option { cursor: pointer; }
 .discs input:focus-visible + .disc { outline: 2px solid var(--ds-color-focus); outline-offset: 4px; }
 .colour-panel { padding: 16px; border-radius: var(--ds-radius-lg); background: var(--ds-color-surface-alt); }
 .picker { padding: 12px; border: 1px solid var(--ds-color-line); border-radius: var(--ds-radius-lg); background: var(--ds-color-surface); }
+.picker-tab { margin: -12px -12px 12px; padding: 10px; border-bottom: 2px solid var(--ds-color-selected); text-align: center; font-weight: 700; }
 .shade { position: relative; height: 140px; border-radius: var(--ds-radius-md); background: linear-gradient(transparent, #000), linear-gradient(90deg, #fff, transparent), var(--hue); cursor: crosshair; touch-action: none; }
 .shade i { position: absolute; width: 20px; height: 20px; margin: -10px; border: 2px solid var(--ds-color-surface); border-radius: var(--ds-radius-pill); box-shadow: var(--ds-shadow-sm), 0 0 0 1px rgb(var(--ds-color-overlay) / 0.4); pointer-events: none; }
 .picker-row { display: flex; align-items: center; gap: 16px; margin: 16px 0 8px; }
@@ -499,7 +511,9 @@ dialog::backdrop { background: rgb(var(--ds-color-overlay) / 0.55); }
   .convert-body { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .checker { top: -20px; z-index: 1; min-height: 0; padding: 12px; } /* covers the dialog's top padding */
   .checker canvas { max-height: min(160px, 20vh); }
-  .discs label { width: var(--ctl-md); height: var(--ctl-md); }
+  .discs label, .change-colour .discs label { width: var(--ctl-md); height: var(--ctl-md); }
+  .change-colour { flex-wrap: wrap; }
+  .convert-form .change-colour .discs { flex: 1 1 100%; width: auto; }
   .texts-form.with-size thead { position: absolute; clip-path: inset(50%); }
   .with-size tr { display: grid; grid-template-columns: 1fr 1fr 44px; gap: 8px; padding: 12px 0; }
   .texts-form.with-size td { width: auto; padding: 0; }

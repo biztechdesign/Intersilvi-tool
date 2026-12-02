@@ -196,7 +196,7 @@
       <input type="file" id="logoFile" accept="image/png,image/jpeg,image/svg+xml" class="sr-only" aria-describedby="logoError"></label>
     <p class="field-error" id="logoError" role="status"></p>`;
 
-  /* setup: fullColour, reason (why the original is unavailable), onPlace({ src, description }) */
+  /* setup: fullColour, reason (when not fullColour: why the original is unavailable), onPlace({ src, description, account }) */
   function uploadImage(file, setup) {
     if (!file) return;
     if (!['image/png', 'image/jpeg', 'image/svg+xml'].includes(file.type)) return say('logoError', 'Choose a PNG, JPG or SVG file.');
@@ -206,7 +206,7 @@
     reader.onload = async () => {
       try {
         const pixels = await PX.image.load(reader.result);
-        upload = { ...setup, src: reader.result, pixels, description: '' };
+        upload = { ...setup, src: reader.result, pixels, description: '', account: C.uploadAccounts[C.uploadAccounts.length - 1] };
       } catch { return say('logoError', `${file.name} could not be read. Choose another file.`); }
       showUpload();
     };
@@ -219,6 +219,8 @@
       <span class="tile">${icon(name)}</span><span><b>${title}</b><small>${text}</small></span>${icon('chevron_right')}</button>`;
     openModal('Upload image', `<div class="upload-form">
       <label class="field">Image description (optional)<input type="text" id="imageDescription" maxlength="100" placeholder="Enter a short description"></label>
+      <fieldset class="accounts"><legend class="legend">Select parent account</legend>
+        ${C.uploadAccounts.map(a => `<label class="check"><input type="radio" name="account" value="${esc(a)}" ${a === upload.account ? 'checked' : ''}><span>${esc(a)}</span></label>`).join('')}</fieldset>
       <p class="legend">How would you like to use this image?</p>
       ${card('convertImage', 'palette', 'Convert image to single / multi colour', 'Customise the image by converting it into a single solid colour or a limited set of colours.')}
       ${card('originalImage', 'image', 'Original image', upload.fullColour
@@ -237,6 +239,7 @@
           ${radio('background', 'Remove image background', 'Give your image a transparent background.')}
           ${radio('white', 'Remove all white', 'This option is ideal if you are designing on a white product.')}</fieldset>
           <button type="button" class="btn block" id="removeBtn" data-do="removeAndPreview" disabled>Remove &amp; preview</button>
+          <p class="field-error" id="removeError" role="status"></p>
           <div class="option">
             <div><label for="detectColours"><b>Convert to colour count</b></label> <span class="tag">${MAX_COLOURS}</span>
               <button type="button" class="tip" aria-label="About colour count" aria-describedby="countTip">${icon('info')}<span role="tooltip" id="countTip">The image keeps at most ${MAX_COLOURS} colours.</span></button>
@@ -265,8 +268,9 @@
     const found = upload.detected?.colours;
     drawPreview();
     $('removalOptions').disabled = !!found;
+    say('removeError', '');
     for (const el of document.querySelectorAll('.unavailable')) el.hidden = !found;
-    $('removeBtn').disabled = !!found || !document.querySelector('[name=removal]:checked');
+    $('removeBtn').disabled = !found && !document.querySelector('[name=removal]:checked');
     $('pairs').innerHTML = (found || []).map((_, i) => `<button type="button" data-do="editColour" data-value="${i}" aria-label="Change colour ${i + 1}, ${colourName(i)}">
       <i class="disc" style="background:${colourFill(i)}"></i>${icon('arrow_forward')}<i class="disc wheel"></i></button>`).join('');
     // One-colour printing can use an image that is already transparent as it is.
@@ -307,12 +311,12 @@
 
   handlers.editColour = v => {
     const slider = (id, label, max) => `<label class="slider">${label}<output id="${id}Value"></output><input type="range" id="${id}" min="0" max="${max}" aria-label="${label}"></label>`;
-    $('colourView').innerHTML = `<fieldset class="discs" id="palette"><legend><span class="tag" id="colourOf"></span> <b>Change colour</b></legend>
-        ${upload.detected.colours.map((_, i) => `<label><input type="radio" class="sr-only" name="detected" value="${i}"><i class="disc"></i></label>`).join('')}</fieldset>
+    $('colourView').innerHTML = `<div class="change-colour" role="group" aria-labelledby="changeTitle"><p id="changeTitle"><span class="tag" id="colourOf"></span> <b>Change colour</b></p><div class="discs" id="palette">
+        ${upload.detected.colours.map((_, i) => `<label><input type="radio" class="sr-only" name="detected" value="${i}"><i class="disc"></i></label>`).join('')}</div></div>
       <div class="colour-panel"><fieldset class="discs"><legend>Preset colours</legend>
         ${PRESETS.map(p => `<label title="${p.name}"><input type="radio" class="sr-only" name="preset" value="${p.id}" aria-label="${p.name}"><i class="disc" style="background:${metallic(p.stops)}"></i></label>`).join('')}</fieldset>
       <p class="legend">Custom colour</p>
-      <div class="picker">
+      <div class="picker"><p class="picker-tab">Custom</p>
         <div class="shade" id="shade" role="slider" tabindex="0" aria-label="Saturation and brightness" aria-valuemin="0" aria-valuemax="100"><i></i></div>
         <div class="picker-row"><i class="disc" id="currentColour"></i><div>${slider('hue', 'Hue', 360)}${slider('opacity', 'Opacity', 100)}</div></div>
         <label class="field">Hex colour<input type="text" id="hex" maxlength="7" spellcheck="false" autocomplete="off" aria-describedby="hexError"></label>
@@ -398,13 +402,14 @@
 
   function place(src) {
     $('modal').close();
-    upload.onPlace({ src, description: upload.description.trim() });
+    upload.onPlace({ src, description: upload.description.trim(), account: upload.account });
   }
   handlers.originalImage = () => place(upload.src);
   handlers.applyImage = () => place(PX.image.toUrl(upload.result));
   handlers.closeDialog = () => $('modal').close();
   handlers.removeAndPreview = () => {
     const mode = document.querySelector('[name=removal]:checked')?.value;
+    if (upload.detected) return say('removeError', 'Switch off “Convert to colour count” to remove the background or white.');
     if (!mode) return;
     upload.cleared = mode === 'white' ? PX.image.removeWhite(upload.pixels) : PX.image.removeBackground(upload.pixels);
     renderConvert();
@@ -441,6 +446,7 @@
     else if (el.id === 'csvFile') { uploadCsv(el.files[0]); el.value = ''; }
     else if (el.name === 'removal') $('removeBtn').disabled = false;
     else if (el.id === 'detectColours') detect(el.checked);
+    else if (el.name === 'account') upload.account = el.value;
     else if (el.name === 'detected') selectColour(Number(el.value));
     else if (el.name === 'preset') {
       const { id, stops } = PRESETS.find(p => p.id === el.value);

@@ -56,7 +56,7 @@
     if (l) {
       const src = typeof l.src === 'string' && /^data:image\/(png|jpeg|svg\+xml);base64,[a-z0-9+/=]+$/i.test(l.src) ? l.src : null;
       const sample = own(PX.sampleLogos, l.sample) ? l.sample : null;
-      if (src || sample) d.logo = { src, sample: src ? null : sample, description: src && typeof l.description === 'string' ? l.description.slice(0, 100) : '', scale: num(l.scale, 50, 130, 100) };
+      if (src || sample) d.logo = { src, sample: src ? null : sample, description: src && typeof l.description === 'string' ? l.description.slice(0, 100) : '', account: src && C.uploadAccounts.includes(l.account) ? l.account : '', scale: num(l.scale, 50, 130, 100) };
     }
     d.motif = own(PX.motifs, raw.motif) ? raw.motif : null;
     return d;

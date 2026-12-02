@@ -59,7 +59,7 @@
         const src = typeof l.src === 'string' && /^data:image\/(png|jpeg|svg\+xml);base64,[a-z0-9+/=]+$/i.test(l.src) ? l.src : null;
         const sample = own(PX.sampleLogos, l.sample) ? l.sample : null;
         if (src || sample) {
-          t.logo = { src, sample: src ? null : sample, description: src && typeof l.description === 'string' ? l.description.slice(0, 100) : '', size: num(l.size, 5, 50, 35), print: oneOf(l.print, p.fullColour && src ? prints : inks, 'black'), ...offset(l) };
+          t.logo = { src, sample: src ? null : sample, description: src && typeof l.description === 'string' ? l.description.slice(0, 100) : '', account: src && C.uploadAccounts.includes(l.account) ? l.account : '', size: num(l.size, 5, 50, 35), print: oneOf(l.print, src ? prints : inks, 'black'), ...offset(l) };
         }
       }
       const x = s.text || {};
@@ -259,16 +259,14 @@
     },
 
     logo: () => {
-      const p = partInfo(selected), l = current().logo;
+      const l = current().logo;
       return `${uploadField('Single-colour printing needs a transparent background.')}
         <div class="icons">${noneButton('logo', 'No logo', !l)}
           ${Object.entries(PX.sampleLogos).map(([k, v]) => iconButton('logo', k, k, v, l?.sample === k)).join('')}
           ${l?.src ? `<button class="icon on" title="Your upload"><img src="${esc(l.src)}" alt="${esc(l.description || 'Your uploaded logo')}"></button>` : ''}</div>
         ${l ? `<label class="field">Logo size: <output>${l.size}</output> mm<input type="range" id="logoSize" min="5" max="50" value="${l.size}"></label>
-          ${printSwatches('logo', l.print, p.fullColour && !!l.src)}` : ''}
-        <div class="notice ${p.fullColour ? 'ok' : 'amber'}">${icon(p.fullColour ? 'check_circle' : 'warning')}<div>${p.fullColour
-          ? 'This part allows full colour (CMYK) for uploaded logos.'
-          : 'This part does not allow full colour (CMYK) logos.'}</div></div>`;
+          ${printSwatches('logo', l.print, !!l.src)}` : ''}
+        <div class="notice ok">${icon('check_circle')}<div>This part allows full colour (CMYK) for uploaded logos.</div></div>`;
     }
   };
 
@@ -507,11 +505,11 @@
   function uploadLogo(file) {
     const part = partInfo(selected);
     PX.dialogs.uploadImage(file, {
-      fullColour: part.fullColour, reason: `Not available for ${part.name}: this part does not allow full colour.`,
+      fullColour: true,
       onPlace: image => {
         const d = design.parts[part.id];
         d.enabled = true;
-        d.logo = { sample: null, ...image, size: d.logo?.size || 35, print: part.fullColour ? 'cmyk' : 'black', ...offsets };
+        d.logo = { sample: null, ...image, size: d.logo?.size || 35, print: 'cmyk', ...offsets };
         changed();
       }
     });

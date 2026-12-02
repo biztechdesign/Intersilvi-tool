@@ -34,6 +34,9 @@ PX.config = {
   },
   fonts: ['Times New Roman', 'Georgia', 'Arial', 'Verdana', 'Trebuchet MS', 'Courier New', 'Brush Script MT'],
 
+  // Account choice in the Upload image dialog (samples from the mockup); the last one is the default.
+  uploadAccounts: ['DEED . (DEED)', 'Akshay Dake'],
+
   // Choices in the Add to cart dialog; the first value is the default.
   // Tassels come from the website's colour chart. Fastener and cut type values are samples.
   cartOptions: [
@@ -42,11 +45,10 @@ PX.config = {
     { id: 'cutType', name: 'Cut type', values: ['None', 'Straight', 'Diagonal', 'V-cut'] }
   ],
 
-  // fullColour: whether a logo may be printed in CMYK on this part.
   parts: [
     { id: 'outer', name: 'Outer rosette', type: 'ring', radius: 210, arcRadius: 180, colour: '#ee1763' },
     { id: 'inner', name: 'Inner rosette', type: 'ring', radius: 142, arcRadius: 108, colour: '#d9a038' },
-    { id: 'disc', name: 'Centre disc', type: 'disc', radius: 86, colour: '#d9a038', fullColour: true },
+    { id: 'disc', name: 'Centre disc', type: 'disc', radius: 86, colour: '#d9a038' },
     { id: 'centre', name: 'Centre ribbon', type: 'ribbon', colour: '#d9a038',
       shape: 'M228 250H372L405 1215L352 1165L300 1215L248 1165L195 1215Z', box: { x: 300, y: 690, w: 130, h: 640 } },
     { id: 'sideL', name: 'Side ribbon (left)', type: 'ribbon', colour: '#0a4fd0',
