@@ -12,7 +12,7 @@ connection is needed for them. The motifs that print on the products are separat
 |---|---|
 | `js/config.js` | Rosette parts, colours, motifs, patterns, fonts, prices |
 | `js/render.js` | Draws a rosette as SVG |
-| `js/image.js` | Background removal and colour reduction for uploaded images |
+| `js/image.js` | Background removal, colour detection and recolouring for uploaded images |
 | `js/dialogs.js` | Popups and price breakdown for both editors |
 | `js/app.js` | Rosette editor |
 | `js/trophy.js` | Trophy data, drawing and editor |
@@ -38,7 +38,8 @@ When a script or style changes, raise the `?v=` number on the links in both page
 ## Both
 
 The bottom bar shows a price breakdown with tax. Add to cart opens a summary; for rosettes it also asks for tassels,
-fastener and cut type. Uploaded images can have their background or white removed and their colours reduced.
+fastener and cut type. Uploaded images can have their background or white removed, or
+their colours detected (up to 16) and changed one by one.
 
 Undo/redo, preview, share link, save, PNG download, cart. On phones and tablets the
 preview stays pinned at the top while the controls scroll.

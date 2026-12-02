@@ -2,6 +2,8 @@
 (function () {
   const MAX_SIDE = 800; // converted images are stored in the design, so keep them small
 
+  const MIN_RANGE = 16; // colours closer than this count as one
+
   const copy = p => new ImageData(new Uint8ClampedArray(p.data), p.width, p.height);
 
   function canvasFor(width, height) {
@@ -62,9 +64,9 @@
     return out;
   }
 
-  /* Reduces the image to at most `count` colours (median cut). */
-  function reduceColours(pixels, count) {
-    const out = copy(pixels), d = out.data;
+  /* Finds at most `count` colours (median cut), most used first. `map` holds each pixel's colour index; 255 is transparent. */
+  function detectColours(pixels, count) {
+    const d = pixels.data;
     const keyAt = o => (d[o] >> 3) << 10 | (d[o + 1] >> 3) << 5 | d[o + 2] >> 3;
     const bins = new Map();
     for (let o = 0; o < d.length; o += 4) {
@@ -82,7 +84,7 @@
       const n = list.reduce((sum, b) => sum + b.n, 0);
       const ranges = [0, 1, 2].map(k => Math.max(...list.map(b => b.c[k])) - Math.min(...list.map(b => b.c[k])));
       const axis = ranges.indexOf(Math.max(...ranges));
-      return { list, n, axis, score: list.length > 1 ? ranges[axis] * Math.sqrt(n) : -1 };
+      return { list, n, axis, score: ranges[axis] > MIN_RANGE ? ranges[axis] * Math.sqrt(n) : -1 };
     };
     const boxes = all.length ? [describe(all)] : [];
     while (boxes.length < count) {
@@ -93,17 +95,53 @@
       while (cut < sorted.length - 1 && half < box.n / 2) half += sorted[cut++].n;
       boxes.splice(boxes.indexOf(box), 1, describe(sorted.slice(0, cut)), describe(sorted.slice(cut)));
     }
-    const colours = new Map();
-    for (const box of boxes) {
-      const mean = [0, 1, 2].map(k => Math.round(box.list.reduce((sum, b) => sum + b.c[k] * b.n, 0) / box.n));
-      for (const b of box.list) colours.set(b.key, mean);
-    }
-    for (let o = 0; o < d.length; o += 4) {
-      const c = d[o + 3] < 8 ? null : colours.get(keyAt(o));
-      if (c) { d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; }
+    boxes.sort((a, b) => b.n - a.n);
+    const index = new Map();
+    const colours = boxes.map((box, i) => {
+      for (const b of box.list) index.set(b.key, i);
+      return [0, 1, 2].map(k => Math.round(box.list.reduce((sum, b) => sum + b.c[k] * b.n, 0) / box.n));
+    });
+    const map = new Uint8Array(d.length / 4);
+    for (let i = 0; i < map.length; i++) map[i] = d[i * 4 + 3] < 8 ? 255 : index.get(keyAt(i * 4));
+    return { colours, map };
+  }
+
+  const toRgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const toHex = rgb => '#' + rgb.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+
+  /* Draws the detected colours. paints[i] replaces colour i: { rgb, alpha }, or { stops } for a metallic gradient. */
+  function recolour(pixels, { colours, map }, paints) {
+    const out = copy(pixels), d = out.data, { width: w, height: h } = out;
+    const fills = colours.map((rgb, i) => {
+      const p = paints[i];
+      return p?.stops ? { ramp: p.stops.map(toRgb) } : p || { rgb, alpha: 1 };
+    });
+    for (let i = 0, o = 0; i < map.length; i++, o += 4) {
+      if (map[i] === 255) continue;
+      const { ramp, rgb, alpha } = fills[map[i]];
+      if (ramp) {
+        const at = (i % w / w + i / w / h) / 2 * (ramp.length - 1), k = Math.min(ramp.length - 2, Math.floor(at)), t = at - k;
+        for (let c = 0; c < 3; c++) d[o + c] = ramp[k][c] + (ramp[k + 1][c] - ramp[k][c]) * t;
+      } else {
+        d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2];
+        d[o + 3] *= alpha;
+      }
     }
     return out;
   }
 
-  PX.image = { load, toUrl, removeBackground, removeWhite, reduceColours };
+  /* Hue 0-360, saturation and value 0-1. */
+  function toHsv([r, g, b]) {
+    const max = Math.max(r, g, b), span = max - Math.min(r, g, b);
+    const h = !span ? 0 : max === r ? (g - b) / span : max === g ? (b - r) / span + 2 : (r - g) / span + 4;
+    return { h: (h * 60 + 360) % 360, s: max ? span / max : 0, v: max / 255 };
+  }
+  function fromHsv({ h, s, v }) {
+    return [5, 3, 1].map(n => {
+      const k = (n + h / 60) % 6;
+      return Math.round(255 * v * (1 - s * Math.max(0, Math.min(k, 4 - k, 1))));
+    });
+  }
+
+  PX.image = { load, toUrl, removeBackground, removeWhite, detectColours, recolour, toRgb, toHex, toHsv, fromHsv };
 })();

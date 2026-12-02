@@ -16,11 +16,6 @@
     el.classList.toggle('ok', !!ok);
   }
 
-  const stepper = (action, id, label, value, min, max) => `<span class="stepper">
-      <button type="button" data-do="${action}" data-value="-1" aria-label="Decrease ${label}">${icon('remove')}</button>
-      <input type="number" id="${id}" min="${min}" max="${max}" value="${value}" aria-label="${label}">
-      <button type="button" data-do="${action}" data-value="1" aria-label="Increase ${label}">${icon('add')}</button></span>`;
-
   /* ---------- prices ---------- */
 
   /* product and printing are totals for all pieces, excluding tax. */
@@ -231,45 +226,174 @@
     $('modalTitle').insertAdjacentHTML('afterbegin', `<span class="tile">${icon('upload')}</span>`);
   }
 
+  /* The popup has two views beside one preview: the options, and the colour editor for the detected colours. */
   handlers.convertImage = () => {
-    Object.assign(upload, { cleared: null, reduce: false, count: MAX_COLOURS });
-    const radio = (value, title, text) => `<label class="option"><input type="radio" name="removal" value="${value}"><span><b>${title}</b><small>${text}</small></span></label>`;
+    Object.assign(upload, { cleared: null, detected: null, paints: [], index: 0 });
+    const radio = (value, title, text) => `<label class="option"><input type="radio" name="removal" value="${value}" aria-describedby="${value}Help"><span><b>${title}</b><small id="${value}Help">${text}<span class="unavailable" hidden>Not available after colour detection.</span></small></span></label>`;
     openModal('Convert image colour', `<div class="convert-form">
       <div class="convert-body">
-        <div class="checker"><img id="convertPreview" alt="${esc(upload.description || 'Preview of your image')}"></div>
-        <div><fieldset><legend class="sr-only">Remove part of the image</legend>
+        <div class="checker"><canvas id="convertPreview" role="img" aria-label="${esc(upload.description || 'Preview of your image')}"></canvas></div>
+        <div class="view-options"><fieldset id="removalOptions"><legend class="sr-only">Remove part of the image</legend>
           ${radio('background', 'Remove image background', 'Give your image a transparent background.')}
           ${radio('white', 'Remove all white', 'This option is ideal if you are designing on a white product.')}</fieldset>
           <button type="button" class="btn block" id="removeBtn" data-do="removeAndPreview" disabled>Remove &amp; preview</button>
           <div class="option">
-            <div><label for="reduceColours"><b>Convert to colour count</b></label> <span class="tag" id="colourCount">${MAX_COLOURS}</span>
-              <button type="button" class="tip" aria-label="About colour count" aria-describedby="countTip">${icon('info')}<span role="tooltip" id="countTip">The image keeps at most this many colours.</span></button>
-              <small id="reduceHelp">${upload.fullColour ? 'Colour detection will be based on the image frame.' : 'Not available: this prints in one colour. Everything that is not transparent is printed.'}</small>
-              <div id="countStepper" hidden>${stepper('colourStep', 'colourCountInput', 'colour count', MAX_COLOURS, 1, MAX_COLOURS)}</div></div>
-            <input type="checkbox" role="switch" id="reduceColours" aria-describedby="reduceHelp" ${upload.fullColour ? '' : 'disabled'}></div>
+            <div><label for="detectColours"><b>Convert to colour count</b></label> <span class="tag">${MAX_COLOURS}</span>
+              <button type="button" class="tip" aria-label="About colour count" aria-describedby="countTip">${icon('info')}<span role="tooltip" id="countTip">The image keeps at most ${MAX_COLOURS} colours.</span></button>
+              <small id="detectHelp">${upload.fullColour ? 'Colour detection will be based on the image frame.' : 'Not available: this prints in one colour. Everything that is not transparent is printed.'}</small></div>
+            <input type="checkbox" role="switch" id="detectColours" aria-describedby="detectHelp" ${upload.fullColour ? '' : 'disabled'}></div>
+          <p class="sr-only" id="detectStatus" role="status"></p>
+          <div class="pairs" id="pairs"></div>
         </div>
+        <div class="view-colours" id="colourView" hidden></div>
       </div>
-      <div class="modal-foot end"><button type="button" class="btn outline" data-do="closeDialog">Cancel</button><button type="button" class="btn blue" id="applyImage" data-do="applyImage">Apply</button></div></div>`);
+      <div class="modal-foot end view-options"><button type="button" class="btn outline" data-do="closeDialog">Cancel</button><button type="button" class="btn blue" id="applyImage" data-do="applyImage">Apply</button></div>
+      <div class="modal-foot view-colours" hidden><span class="hint">Click a colour above to apply it</span><button type="button" class="btn blue" data-do="backToOptions">${icon('arrow_back')} Back to options</button></div></div>`);
     renderConvert();
   };
 
-  function renderConvert() {
+  function drawPreview() {
     const base = upload.cleared || upload.pixels;
-    upload.result = PX.image.toUrl(upload.reduce ? PX.image.reduceColours(base, upload.count) : base);
-    $('convertPreview').src = upload.result;
-    $('colourCount').textContent = upload.count;
-    $('colourCountInput').value = upload.count;
-    $('countStepper').hidden = !upload.reduce;
-    const [less, more] = $('countStepper').querySelectorAll('button');
-    less.disabled = upload.count <= 1;
-    more.disabled = upload.count >= MAX_COLOURS;
-    // One-colour printing can use an image that is already transparent as it is.
-    $('applyImage').disabled = upload.fullColour && !upload.cleared && !upload.reduce;
+    upload.result = upload.detected ? PX.image.recolour(base, upload.detected, upload.paints) : base;
+    const canvas = $('convertPreview');
+    if (canvas.width !== base.width) canvas.width = base.width;
+    if (canvas.height !== base.height) canvas.height = base.height;
+    canvas.getContext('2d').putImageData(upload.result, 0, 0);
   }
 
-  function setColourCount(value) {
-    upload.count = Math.min(MAX_COLOURS, Math.max(1, Math.round(value) || 1));
+  function renderConvert() {
+    const found = upload.detected?.colours;
+    drawPreview();
+    $('removalOptions').disabled = !!found;
+    for (const el of document.querySelectorAll('.unavailable')) el.hidden = !found;
+    $('removeBtn').disabled = !!found || !document.querySelector('[name=removal]:checked');
+    $('pairs').innerHTML = (found || []).map((_, i) => `<button type="button" data-do="editColour" data-value="${i}" aria-label="Change colour ${i + 1}, ${colourName(i)}">
+      <i class="disc" style="background:${colourFill(i)}"></i>${icon('arrow_forward')}<i class="disc wheel"></i></button>`).join('');
+    // One-colour printing can use an image that is already transparent as it is.
+    $('applyImage').disabled = upload.fullColour && !upload.cleared && !found?.length;
+  }
+
+  function detect(on) {
+    upload.detected = on ? PX.image.detectColours(upload.cleared || upload.pixels, MAX_COLOURS) : null;
+    upload.paints = [];
     renderConvert();
+    const n = upload.detected?.colours.length;
+    $('detectStatus').textContent = on ? `${n} ${n === 1 ? 'colour' : 'colours'} found.` : '';
+  }
+
+  /* ---------- colour editor for detected colours ---------- */
+
+  const PRESETS = ['gold', 'silver', 'black', 'bronze'].map(id => ({ id, ...C.printColours[id] }));
+  const metallic = stops => `linear-gradient(135deg, ${stops.join(', ')})`;
+  // A see-through colour is shown over the same squares as the preview.
+  const overSquares = fill => `${fill}, var(--squares) 0 0 / 12px 12px`;
+
+  function colourFill(i) {
+    const p = upload.paints[i];
+    if (p?.stops) return metallic(p.stops);
+    const colour = `rgb(${(p?.rgb || upload.detected.colours[i]).join(' ')} / ${p?.alpha ?? 1})`;
+    return overSquares(`linear-gradient(${colour}, ${colour})`);
+  }
+  function colourName(i) {
+    const p = upload.paints[i];
+    return p?.preset ? C.printColours[p.preset].name : PX.image.toHex(p?.rgb || upload.detected.colours[i]);
+  }
+
+  function showView(colours) {
+    for (const el of document.querySelectorAll('.view-options')) el.hidden = colours;
+    for (const el of document.querySelectorAll('.view-colours')) el.hidden = !colours;
+    $('modalBody').scrollTop = 0;
+  }
+
+  handlers.editColour = v => {
+    const slider = (id, label, max) => `<label class="slider">${label}<output id="${id}Value"></output><input type="range" id="${id}" min="0" max="${max}" aria-label="${label}"></label>`;
+    $('colourView').innerHTML = `<fieldset class="discs" id="palette"><legend><span class="tag" id="colourOf"></span> <b>Change colour</b></legend>
+        ${upload.detected.colours.map((_, i) => `<label><input type="radio" class="sr-only" name="detected" value="${i}"><i class="disc"></i></label>`).join('')}</fieldset>
+      <div class="colour-panel"><fieldset class="discs"><legend>Preset colours</legend>
+        ${PRESETS.map(p => `<label title="${p.name}"><input type="radio" class="sr-only" name="preset" value="${p.id}" aria-label="${p.name}"><i class="disc" style="background:${metallic(p.stops)}"></i></label>`).join('')}</fieldset>
+      <p class="legend">Custom colour</p>
+      <div class="picker">
+        <div class="shade" id="shade" role="slider" tabindex="0" aria-label="Saturation and brightness" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+        <div class="picker-row"><i class="disc" id="currentColour"></i><div>${slider('hue', 'Hue', 360)}${slider('opacity', 'Opacity', 100)}</div></div>
+        <label class="field">Hex colour<input type="text" id="hex" maxlength="7" spellcheck="false" autocomplete="off" aria-describedby="hexError"></label>
+        <p class="field-error" id="hexError" role="status"></p>
+      </div></div>`;
+    selectColour(Number(v));
+    showView(true);
+    const radio = document.querySelector(`[name=detected][value="${v}"]`);
+    radio.checked = true;
+    radio.focus();
+  };
+  handlers.backToOptions = () => {
+    renderConvert();
+    showView(false);
+    $('pairs').children[upload.index].focus();
+  };
+
+  function selectColour(i) {
+    const p = upload.paints[i];
+    upload.index = i;
+    upload.hsv = { ...PX.image.toHsv(p?.stops ? PX.image.toRgb(p.stops[1]) : p?.rgb || upload.detected.colours[i]), alpha: p?.alpha ?? 1 };
+    renderColours();
+  }
+
+  let frame = 0;
+  function paint(value) {
+    upload.paints[upload.index] = value;
+    renderColours();
+    if (!frame) frame = requestAnimationFrame(() => { frame = 0; if ($('convertPreview')) drawPreview(); });
+  }
+
+  /* Takes the picker's hue, saturation, value and opacity. */
+  function paintCustom(change) {
+    Object.assign(upload.hsv, change);
+    paint({ rgb: PX.image.fromHsv(upload.hsv), alpha: upload.hsv.alpha });
+  }
+
+  function renderColours() {
+    const { index, hsv } = upload, n = upload.detected.colours.length;
+    const colour = `rgb(${PX.image.fromHsv(hsv).join(' ')})`;
+    $('colourOf').textContent = `${index + 1}/${n}`;
+    [...$('palette').querySelectorAll('label')].forEach((label, i) => {
+      label.title = colourName(i);
+      label.firstElementChild.setAttribute('aria-label', `Colour ${i + 1}, ${colourName(i)}`);
+      label.lastElementChild.style.background = colourFill(i);
+    });
+    for (const el of document.querySelectorAll('[name=preset]')) el.checked = el.value === upload.paints[index]?.preset;
+    const shade = $('shade'), s = Math.round(hsv.s * 100), v = Math.round(hsv.v * 100), opacity = Math.round(hsv.alpha * 100);
+    shade.style.setProperty('--hue', `hsl(${hsv.h} 100% 50%)`);
+    shade.setAttribute('aria-valuenow', s);
+    shade.setAttribute('aria-valuetext', `Saturation ${s}%, brightness ${v}%`);
+    shade.firstElementChild.style.cssText = `left:${hsv.s * 100}%;top:${100 - hsv.v * 100}%;background:${colour}`;
+    $('currentColour').style.background = colourFill(index);
+    $('hue').value = hsv.h;
+    $('hueValue').textContent = `${Math.round(hsv.h)}°`;
+    $('opacity').value = opacity;
+    $('opacityValue').textContent = `${opacity}%`;
+    $('opacity').style.setProperty('--track', overSquares(`linear-gradient(90deg, transparent, ${colour})`));
+    if (document.activeElement !== $('hex')) $('hex').value = PX.image.toHex(PX.image.fromHsv(hsv));
+    hexError('');
+  }
+
+  function hexError(message) {
+    say('hexError', message);
+    $('hex').setAttribute('aria-invalid', !!message);
+  }
+
+  /* While typing, wait for all six digits; three digits count when the field is left. */
+  function setHex(value, done) {
+    const m = value.trim().match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i);
+    if (!m) { if (done) hexError('Enter a colour code like #252525.'); return; }
+    if (!done && m[1].length < 6) return;
+    const hex = '#' + (m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1]).toLowerCase();
+    if (hex !== PX.image.toHex(PX.image.fromHsv(upload.hsv))) paintCustom(PX.image.toHsv(PX.image.toRgb(hex)));
+    else hexError('');
+    if (done) $('hex').value = hex;
+  }
+
+  function dragShade(e) {
+    const box = $('shade').getBoundingClientRect(), part = (v, size) => Math.min(1, Math.max(0, v / size));
+    paintCustom({ s: part(e.clientX - box.left, box.width), v: 1 - part(e.clientY - box.top, box.height) });
   }
 
   function place(src) {
@@ -277,8 +401,7 @@
     upload.onPlace({ src, description: upload.description.trim() });
   }
   handlers.originalImage = () => place(upload.src);
-  handlers.applyImage = () => place(upload.result);
-  handlers.colourStep = v => setColourCount(upload.count + Number(v));
+  handlers.applyImage = () => place(PX.image.toUrl(upload.result));
   handlers.closeDialog = () => $('modal').close();
   handlers.removeAndPreview = () => {
     const mode = document.querySelector('[name=removal]:checked')?.value;
@@ -299,6 +422,9 @@
   document.addEventListener('input', e => {
     const el = e.target;
     if (el.id === 'imageDescription') upload.description = el.value;
+    else if (el.id === 'hue') paintCustom({ h: Number(el.value) });
+    else if (el.id === 'opacity') paintCustom({ alpha: el.value / 100 });
+    else if (el.id === 'hex') setHex(el.value, false);
     else if (el.dataset.textRow) {
       const row = texts.rows[el.dataset.textRow], key = el.dataset.key;
       row[key] = key === 'qty' ? quantity(el.value) : key === 'size' ? Number(el.value) : el.value.split(' / ').join('\n');
@@ -314,11 +440,32 @@
     } else if (el.id === 'textsConfirm') textsError('');
     else if (el.id === 'csvFile') { uploadCsv(el.files[0]); el.value = ''; }
     else if (el.name === 'removal') $('removeBtn').disabled = false;
-    else if (el.id === 'reduceColours') { upload.reduce = el.checked; renderConvert(); }
-    else if (el.id === 'colourCountInput') setColourCount(Number(el.value));
+    else if (el.id === 'detectColours') detect(el.checked);
+    else if (el.name === 'detected') selectColour(Number(el.value));
+    else if (el.name === 'preset') {
+      const { id, stops } = PRESETS.find(p => p.id === el.value);
+      Object.assign(upload.hsv, PX.image.toHsv(PX.image.toRgb(stops[1])), { alpha: 1 });
+      paint({ preset: id, stops });
+    } else if (el.id === 'hex') setHex(el.value, true);
+  });
+
+  document.addEventListener('pointerdown', e => {
+    if (e.target.id !== 'shade') return;
+    e.target.setPointerCapture(e.pointerId);
+    dragShade(e);
+  });
+  document.addEventListener('pointermove', e => {
+    if (e.target.id === 'shade' && e.target.hasPointerCapture(e.pointerId)) dragShade(e);
   });
 
   document.addEventListener('keydown', e => {
+    if (e.target.id === 'shade') {
+      const step = { ArrowLeft: ['s', -1], ArrowRight: ['s', 1], ArrowDown: ['v', -1], ArrowUp: ['v', 1] }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      paintCustom({ [step[0]]: Math.min(1, Math.max(0, upload.hsv[step[0]] + step[1] * (e.shiftKey ? .1 : .01))) });
+      return;
+    }
     if (e.key === 'Escape' && !$('priceInfo').hidden) { togglePrices(false); $('priceInfoBtn').focus(); }
     // Tabs: arrow keys, Home and End. Choosing a tab redraws the list, so focus is set afterwards.
     const tab = e.target.closest('[role=tab]');
