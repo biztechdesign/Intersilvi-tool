@@ -196,7 +196,7 @@
       <input type="file" id="logoFile" accept="image/png,image/jpeg,image/svg+xml" class="sr-only" aria-describedby="logoError"></label>
     <p class="field-error" id="logoError" role="status"></p>`;
 
-  /* setup: fullColour, reason (when not fullColour: why the original is unavailable), onPlace({ src, description, account }) */
+  /* setup: oneColour (the design prints in one colour now), onPlace({ src, description, account }, inColour) */
   function uploadImage(file, setup) {
     if (!file) return;
     if (!['image/png', 'image/jpeg', 'image/svg+xml'].includes(file.type)) return say('logoError', 'Choose a PNG, JPG or SVG file.');
@@ -215,7 +215,7 @@
   }
 
   function showUpload() {
-    const card = (action, name, title, text, disabled) => `<button type="button" class="choice" data-do="${action}" ${disabled ? 'disabled' : ''}>
+    const card = (action, name, title, text) => `<button type="button" class="choice" data-do="${action}">
       <span class="tile">${icon(name)}</span><span><b>${title}</b><small>${text}</small></span>${icon('chevron_right')}</button>`;
     openModal('Upload image', `<div class="upload-form">
       <label class="field">Image description (optional)<input type="text" id="imageDescription" maxlength="100" placeholder="Enter a short description"></label>
@@ -223,8 +223,7 @@
         ${C.uploadAccounts.map(a => `<label class="check"><input type="radio" name="account" value="${esc(a)}" ${a === upload.account ? 'checked' : ''}><span>${esc(a)}</span></label>`).join('')}</fieldset>
       <p class="legend">How would you like to use this image?</p>
       ${card('convertImage', 'palette', 'Convert image to single / multi colour', 'Customise the image by converting it into a single solid colour or a limited set of colours.')}
-      ${card('originalImage', 'image', 'Original image', upload.fullColour
-        ? 'Keep the image exactly as uploaded with all its original colours intact.' : esc(upload.reason), !upload.fullColour)}</div>`);
+      ${card('originalImage', 'image', 'Original image', 'Keep the image exactly as uploaded with all its original colours intact.')}</div>`);
     $('modalTitle').insertAdjacentHTML('afterbegin', `<span class="tile">${icon('upload')}</span>`);
   }
 
@@ -243,8 +242,8 @@
           <div class="option">
             <div><label for="detectColours"><b>Convert to colour count</b></label> <span class="tag">${MAX_COLOURS}</span>
               <button type="button" class="tip" aria-label="About colour count" aria-describedby="countTip">${icon('info')}<span role="tooltip" id="countTip">The image keeps at most ${MAX_COLOURS} colours.</span></button>
-              <small id="detectHelp">${upload.fullColour ? 'Colour detection will be based on the image frame.' : 'Not available: this prints in one colour. Everything that is not transparent is printed.'}</small></div>
-            <input type="checkbox" role="switch" id="detectColours" aria-describedby="detectHelp" ${upload.fullColour ? '' : 'disabled'}></div>
+              <small id="detectHelp">Colour detection will be based on the image frame.</small></div>
+            <input type="checkbox" role="switch" id="detectColours" aria-describedby="detectHelp"></div>
           <p class="sr-only" id="detectStatus" role="status"></p>
           <div class="pairs" id="pairs"></div>
         </div>
@@ -274,7 +273,7 @@
     $('pairs').innerHTML = (found || []).map((_, i) => `<button type="button" data-do="editColour" data-value="${i}" aria-label="Change colour ${i + 1}, ${colourName(i)}">
       <i class="disc" style="background:${colourFill(i)}"></i>${icon('arrow_forward')}<i class="disc wheel"></i></button>`).join('');
     // One-colour printing can use an image that is already transparent as it is.
-    $('applyImage').disabled = upload.fullColour && !upload.cleared && !found?.length;
+    $('applyImage').disabled = !upload.oneColour && !upload.cleared && !found?.length;
   }
 
   function detect(on) {
@@ -400,12 +399,12 @@
     paintCustom({ s: part(e.clientX - box.left, box.width), v: 1 - part(e.clientY - box.top, box.height) });
   }
 
-  function place(src) {
+  function place(src, inColour) {
     $('modal').close();
-    upload.onPlace({ src, description: upload.description.trim(), account: upload.account });
+    upload.onPlace({ src, description: upload.description.trim(), account: upload.account }, inColour);
   }
-  handlers.originalImage = () => place(upload.src);
-  handlers.applyImage = () => place(PX.image.toUrl(upload.result));
+  handlers.originalImage = () => place(upload.src, true);
+  handlers.applyImage = () => place(PX.image.toUrl(upload.result), !!upload.detected);
   handlers.closeDialog = () => $('modal').close();
   handlers.removeAndPreview = () => {
     const mode = document.querySelector('[name=removal]:checked')?.value;

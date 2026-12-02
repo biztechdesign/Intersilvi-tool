@@ -32,6 +32,7 @@ When a script or style changes, raise the `?v=` number on the links in both page
 ## Trophy designer
 
 - 4 sizes, laser engraving or full colour, 3 plate colours
+- An uploaded logo in its own or changed colours switches the trophy to full colour
 - Text, logo and motif on the engraving plate, with plate zoom
 - Several trophies with different text, size and quantity, with CSV upload and download
 

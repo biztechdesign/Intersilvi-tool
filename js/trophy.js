@@ -376,8 +376,16 @@
 
   function uploadLogo(file) {
     PX.dialogs.uploadImage(file, {
-      fullColour: design.method === 'cmyk', reason: 'Not available with laser engraving, which is one colour. Choose Full colour to keep the original colours.',
-      onPlace: image => { design.logo = { sample: null, ...image, scale: design.logo?.scale || 100 }; changed(); }
+      oneColour: design.method === 'laser',
+      onPlace: (image, inColour) => {
+        design.logo = { sample: null, ...image, scale: design.logo?.scale || 100 };
+        // Laser engraving is one colour, so an image placed for its colours needs full colour.
+        if (inColour && design.method === 'laser') {
+          design.method = 'cmyk';
+          toast('Printing method changed to Full colour');
+        }
+        changed();
+      }
     });
   }
 

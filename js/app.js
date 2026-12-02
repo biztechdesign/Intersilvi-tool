@@ -505,7 +505,6 @@
   function uploadLogo(file) {
     const part = partInfo(selected);
     PX.dialogs.uploadImage(file, {
-      fullColour: true,
       onPlace: image => {
         const d = design.parts[part.id];
         d.enabled = true;
