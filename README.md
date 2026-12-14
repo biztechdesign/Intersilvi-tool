@@ -23,10 +23,18 @@ When a script or style changes, raise the `?v=` number on the links in both page
 
 ## Rosette designer
 
-- 12 parts (6 optional): colour, repeating pattern, motifs, text and logo per part
-- Motifs can be flipped, rotated and duplicated
-- Drag text, logo or motif on the preview
-- Uploaded logos can print in full colour (CMYK) on every part
+- 12 parts (6 optional): colour, repeating pattern, motifs, texts and logo per part
+- Plain colours or glitter ribbons (the live designer's 13 glitter colours, sample surcharge per glitter part).
+  Glitter cannot be printed on: choosing it removes the part's texts, motifs, logo and pattern
+- The centre disc has its own colours (from the live designer) and no patterns
+- Several texts and several motifs per part. Text runs along a ribbon by default; motifs can be resized
+  (slider or corner handle), flipped, rotated and duplicated
+- Drag text, logo or motif on the preview; each stays inside its own part
+- One print colour per part for everything printed on it. The centre disc prints either metallic
+  (gold, silver, bronze) or CMYK (any colour; uploaded logos can keep their colours), never both
+- Text, motifs and logo on the centre disc form one print design with a Tool Number (Logo).
+  The number is a placeholder made from the design until production numbers exist
+- Add to cart adds the design straight away, as in the live designer, with the tool number
 - Several rosettes with different texts and quantities, with CSV upload and download
 
 ## Trophy designer
@@ -38,16 +46,17 @@ When a script or style changes, raise the `?v=` number on the links in both page
 
 ## Both
 
-The bottom bar shows a price breakdown with tax. Add to cart opens a summary; for rosettes it also asks for tassels,
-fastener and cut type. Uploaded images can have their background or white removed, or
+The bottom bar shows a price breakdown with tax. In the trophy designer Add to cart opens a summary and the
+header has a cart; the rosette designer adds to the cart directly. Uploaded images can have their background or white removed, or
 their colours detected (up to 16) and changed one by one.
 
-Undo/redo, preview, share link, save, PNG download, cart. On phones and tablets the
+Undo/redo, preview, share link, save, PNG download. On phones and tablets the
 preview stays pinned at the top while the controls scroll.
 
 ## Limits of the prototype
 
-- Prices, the 25% tax rate, the upload accounts and the fastener and cut type choices are sample values (`js/config.js`, and the top of `js/trophy.js`).
+- Prices (including the glitter surcharge), the 25% tax rate and the upload accounts are sample values (`js/config.js`, and the top of `js/trophy.js`).
+- The Tool Number is a placeholder; real numbers would come from production or the shop.
 - Designs and carts are stored only in the current browser, with a separate cart per product.
   There is no login, server or checkout.
 - Products are drawn illustrations, not photographic renders.

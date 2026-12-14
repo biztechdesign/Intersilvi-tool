@@ -13,23 +13,41 @@
     return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(v => mix(v).toString(16).padStart(2, '0')).join('');
   }
 
-  const isMetallic = hex => C.metallics.some(m => m[1] === hex);
+  const isGlitter = hex => C.glitters.some(g => g[1] === hex);
+  const RAINBOW = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa'];
 
   function satin(id, colour) {
-    const s = isMetallic(colour) ? [-0.35, 0.6, -0.1, 0.45, -0.3] : [-0.22, 0.14, -0.04, 0.1, -0.2];
+    if (colour === C.rainbow) {
+      return `<linearGradient id="${id}" x1="0" x2="1" y1="0" y2="0.15">` +
+        RAINBOW.map((c, i) => `<stop offset="${i / (RAINBOW.length - 1)}" stop-color="${c}"/>`).join('') + '</linearGradient>';
+    }
+    const s = isGlitter(colour) ? [-0.35, 0.6, -0.1, 0.45, -0.3] : [-0.22, 0.14, -0.04, 0.1, -0.2];
     return `<linearGradient id="${id}" x1="0" x2="1" y1="0" y2="0.15">` +
       s.map((a, i) => `<stop offset="${i / (s.length - 1)}" stop-color="${shade(colour, a)}"/>`).join('') + '</linearGradient>';
   }
 
+  /* Sparkles drawn over glitter parts: a fixed scatter of light and dark specks. */
+  const sparkles = (() => {
+    let out = '', seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 70; i++) {
+      out += `<circle cx="${(rnd() * 30).toFixed(1)}" cy="${(rnd() * 30).toFixed(1)}" r="${(0.5 + rnd() * 0.9).toFixed(2)}" fill="${i % 3 ? '#fff' : '#000'}" fill-opacity="${i % 3 ? 0.75 : 0.3}"/>`;
+    }
+    return out;
+  })();
+  const glitterDefs = uid => `<pattern id="${uid}-glitter" patternUnits="userSpaceOnUse" width="30" height="30">${sparkles}</pattern>`;
+
   /* Pleated ring: alternating light and dark wedges with a scalloped edge. */
   function ring(r, colour) {
     const n = Math.round(r / 4.2);
+    const rainbow = colour === C.rainbow;
     const pt = (a, rad) => `${(CX + Math.cos(a) * rad).toFixed(1)} ${(CY + Math.sin(a) * rad).toFixed(1)}`;
     let out = '';
     for (let i = 0; i < n; i++) {
       const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2, m = (a + b) / 2;
-      out += `<path d="M${CX} ${CY}L${pt(a, r - 7)}Q${pt(m, r + 7)} ${pt(b, r - 7)}Z" fill="${shade(colour, i % 2 ? 0.1 : -0.1)}"/>`;
-      out += `<path d="M${CX} ${CY}L${pt(a, r - 7)}L${pt(a + (b - a) * 0.22, r - 3)}Z" fill="${shade(colour, -0.3)}"/>`;
+      const base = rainbow ? RAINBOW[Math.floor(i / n * RAINBOW.length)] : colour;
+      out += `<path d="M${CX} ${CY}L${pt(a, r - 7)}Q${pt(m, r + 7)} ${pt(b, r - 7)}Z" fill="${shade(base, i % 2 ? 0.1 : -0.1)}"/>`;
+      out += `<path d="M${CX} ${CY}L${pt(a, r - 7)}L${pt(a + (b - a) * 0.22, r - 3)}Z" fill="${shade(base, -0.3)}"/>`;
     }
     return out;
   }
@@ -49,28 +67,40 @@
     return `<clipPath id="${uid}-c-${p.id}">${shape}</clipPath>`;
   }
 
-  const paint = (colour, uid) => colour === 'cmyk' ? '#141414' : `url(#${uid}-p-${colour})`;
+  /* Everything printed on a part uses the part's one ink: a metallic or black, or a CMYK colour on the centre disc. */
+  const inkFill = (d, uid) => d.ink === 'cmyk' ? d.cmyk : `url(#${uid}-p-${d.ink})`;
+  const inkPlain = d => d.ink === 'cmyk' ? d.cmyk : C.printColours[d.ink].stops[d.ink === 'black' ? 0 : 1];
 
-  function motifSvg(m, x, y, size, uid, active) {
-    const k = size / 100;
-    return `<g transform="translate(${x} ${y}) rotate(${m.rotate}) scale(${m.flipX ? -k : k} ${m.flipY ? -k : k}) translate(-50 -50)" fill="${paint(m.print, uid)}">${PX.motifs[m.key][1]}` +
-      (active ? '<rect x="-4" y="-4" width="108" height="108" fill="none" stroke="#1E3A78" stroke-width="3" stroke-dasharray="8 6"/>' : '') + '</g>';
+  /* Default motif size for a part, in millimetres. */
+  function motifMm(p) {
+    if (p.type === 'ring') return Math.round(38 / C.unitsPerMm);
+    const box = p.type === 'disc' ? { w: 140, h: 150 } : p.box;
+    return Math.round(Math.min(box.w * 0.6, box.h * 0.8, 90) / C.unitsPerMm);
+  }
+
+  function motifSvg(m, x, y, fill) {
+    const k = m.size * C.unitsPerMm / 100;
+    return `<g transform="translate(${x} ${y}) rotate(${m.rotate}) scale(${m.flipX ? -k : k} ${m.flipY ? -k : k}) translate(-50 -50)" fill="${fill}">${PX.motifs[m.key][1]}</g>`;
   }
 
   /* All motifs of a part start from the same spot; each has its own offset. */
-  const motifsSvg = (p, d, x, y, size, uid, active) =>
-    d.motifs.map((m, i) => movable('motif', p.id, m, motifSvg(m, x, y, size, uid, m === active), i)).join('');
+  const motifsSvg = (p, d, x, y, uid) =>
+    d.motifs.map((m, i) => movable('motif', p.id, m, motifSvg(m, x, y, inkFill(d, uid)), i)).join('');
 
-  function logoSvg(logo, x, y, size, uid, maskId) {
+  function logoSvg(d, x, y, size, uid, maskId) {
+    const logo = d.logo, fill = inkFill(d, uid);
     const left = x - size / 2, top = y - size / 2;
+    let art;
     if (logo.src) {
       const img = `<image href="${esc(logo.src)}" x="${left}" y="${top}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid meet"/>`;
-      if (logo.print === 'cmyk') return img;
-      // Single-colour print: use the logo's transparency as a stencil.
-      return `<mask id="${maskId}" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="${left}" y="${top}" width="${size}" height="${size}">${img}</mask>` +
-        `<rect x="${left}" y="${top}" width="${size}" height="${size}" fill="${paint(logo.print, uid)}" mask="url(#${maskId})"/>`;
+      // One colour: use the logo's transparency as a stencil.
+      art = d.ink === 'cmyk' && logo.original ? img
+        : `<mask id="${maskId}" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="${left}" y="${top}" width="${size}" height="${size}">${img}</mask>` +
+          `<rect x="${left}" y="${top}" width="${size}" height="${size}" fill="${fill}" mask="url(#${maskId})"/>`;
+    } else {
+      art = `<g transform="translate(${left} ${top}) scale(${size / 100})" fill="${fill}">${PX.sampleLogos[logo.sample]}</g>`;
     }
-    return `<g transform="translate(${left} ${top}) scale(${size / 100})" fill="${paint(logo.print, uid)}">${PX.sampleLogos[logo.sample]}</g>`;
+    return `<g transform="translate(${x} ${y}) rotate(${logo.rotate || 0}) scale(${logo.flipX ? -1 : 1} ${logo.flipY ? -1 : 1}) translate(${-x} ${-y})">${art}</g>`;
   }
 
   /* Largest size (up to the requested one) at which the widest line still fits. */
@@ -83,80 +113,85 @@
     return { lines, size, shrunk: size < wanted - 0.5 };
   }
 
-  const textAttrs = (t, size, uid) =>
-    `font-family="${esc(t.font)}" font-size="${size.toFixed(1)}" font-weight="${t.bold ? 700 : 400}" font-style="${t.italic ? 'italic' : 'normal'}" fill="${paint(t.print, uid)}"`;
+  const textAttrs = (t, size, fill) =>
+    `font-family="${esc(t.font)}" font-size="${size.toFixed(1)}" font-weight="${t.bold ? 700 : 400}" font-style="${t.italic ? 'italic' : 'normal'}" fill="${fill}"`;
 
   function movable(kind, partId, offset, inner, index) {
     return `<g class="movable" data-part="${partId}" data-kind="${kind}"${index === undefined ? '' : ` data-index="${index}"`} transform="translate(${offset.dx} ${offset.dy})">${inner}</g>`;
   }
 
   /* Rings: text follows an arc, logo and motif sit at the bottom of the band. */
-  function ringContent(p, d, uid, active) {
+  function ringContent(p, d, uid) {
     let out = '';
     const band = 38;
-    const t = d.text;
-    if (t.value.trim()) {
+    d.texts.forEach((t, i) => {
+      if (!t.value.trim()) return;
       const r = p.arcRadius;
       const line = t.value.replace(/\n+/g, ' ');
       const fit = fitText({ ...t, value: line }, r * Math.PI * 0.9);
-      const id = `${uid}-a-${p.id}`;
+      const id = `${uid}-a-${p.id}-${i}`;
       out += movable('text', p.id, t,
         `<g transform="rotate(${t.rotate} ${CX} ${CY})"><path id="${id}" d="M${CX - r} ${CY}A${r} ${r} 0 0 1 ${CX + r} ${CY}" fill="none"/>` +
-        `<text ${textAttrs(t, Math.min(fit.size, band), uid)} text-anchor="middle" dominant-baseline="central"><textPath href="#${id}" startOffset="50%">${esc(line)}</textPath></text></g>`);
-    }
+        `<text ${textAttrs(t, Math.min(fit.size, band), inkFill(d, uid))} text-anchor="middle" dominant-baseline="central"><textPath href="#${id}" startOffset="50%">${esc(line)}</textPath></text></g>`, i);
+    });
     const y = CY + p.arcRadius;
-    if (d.logo) out += movable('logo', p.id, d.logo, logoSvg(d.logo, CX, y, Math.min(d.logo.size * C.unitsPerMm, band), uid, `${uid}-m-${p.id}`));
-    out += motifsSvg(p, d, d.logo ? CX + 45 : CX, y - (d.logo ? 8 : 0), band, uid, active);
+    if (d.logo) out += movable('logo', p.id, d.logo, logoSvg(d, CX, y, Math.min(d.logo.size * C.unitsPerMm, band), uid, `${uid}-m-${p.id}`));
+    out += motifsSvg(p, d, d.logo ? CX + 45 : CX, y - (d.logo ? 8 : 0), uid);
     return out;
   }
 
-  /* Disc, ribbons and bands: logo, text and motif stacked and centred in the part's box. */
-  function boxContent(p, d, uid, active) {
+  /* Disc, ribbons and bands: logo, texts and motifs stacked and centred in the part's box. */
+  function boxContent(p, d, uid) {
     const box = p.type === 'disc' ? { x: CX, y: CY, w: 140, h: 150 } : p.box;
     const horizontalPart = box.w > box.h;
-    const t = d.text;
+    const fill = inkFill(d, uid);
     const items = [];
 
     if (d.logo) {
       const size = Math.min(d.logo.size * C.unitsPerMm, box.w * 1.1, box.h);
-      items.push({ kind: 'logo', data: d.logo, h: size, draw: (x, y) => logoSvg(d.logo, x, y, size, uid, `${uid}-m-${p.id}`) });
+      items.push({ kind: 'logo', data: d.logo, h: size, draw: (x, y) => logoSvg(d, x, y, size, uid, `${uid}-m-${p.id}`) });
     }
-    if (t.value.trim()) {
+    const textItem = (t, index) => {
       const vertical = t.orientation === 'vertical';
       const fit = fitText(t, vertical ? box.h * 0.8 : box.w);
       const lh = fit.size * 1.15;
       const block = lh * fit.lines.length;
       const width = Math.max(...fit.lines.map(l => (measure.measureText(l).width / 100) * fit.size));
-      const h = vertical ? width : block;
-      items.push({
-        kind: 'text', data: t, h,
+      return {
+        kind: 'text', data: t, index, h: vertical ? width : block,
         draw: (x, y) => {
           const anchor = { left: 'start', center: 'middle', right: 'end' }[t.align];
           const span = vertical ? width : box.w;
           const tx = x + (t.align === 'left' ? -span / 2 : t.align === 'right' ? span / 2 : 0);
           const angle = t.rotate + (vertical ? -90 : 0);
-          return `<g transform="rotate(${angle} ${x} ${y})"><text ${textAttrs(t, fit.size, uid)} text-anchor="${anchor}">` +
+          return `<g transform="rotate(${angle} ${x} ${y})"><text ${textAttrs(t, fit.size, fill)} text-anchor="${anchor}">` +
             fit.lines.map((l, i) => `<tspan x="${tx}" y="${(y - block / 2 + lh * i + lh * 0.76).toFixed(1)}">${esc(l) || ' '}</tspan>`).join('') +
             '</text></g>';
         }
-      });
-    }
+      };
+    };
+    // Only Text 1 takes a place in the stack, so adding a text never moves the other items.
+    // Further texts start at Text 1's place, each with its own offset.
+    const first = d.texts[0]?.value.trim() ? textItem(d.texts[0], 0) : null;
+    if (first) items.push(first);
     if (d.motifs.length) {
-      const size = Math.min(box.w * 0.6, box.h * 0.8, 90);
-      items.push({ kind: 'motif', h: size, draw: (x, y) => motifsSvg(p, d, x, y, size, uid, active) });
+      items.push({ kind: 'motif', h: motifMm(p) * C.unitsPerMm, draw: (x, y) => motifsSvg(p, d, x, y, uid) });
     }
-    if (!items.length) return '';
+    const more = d.texts.map((t, i) => i && t.value.trim() ? textItem(t, i) : null).filter(Boolean);
+    if (!items.length && !more.length) return '';
 
     const gap = horizontalPart ? 4 : p.type === 'disc' ? 2 : 36;
     const total = items.reduce((s, i) => s + i.h, 0) + gap * (items.length - 1);
-    const k = Math.min(1, box.h / total);
-    let y = box.y - total / 2;
-    const placed = items.map(item => {
+    const k = Math.min(1, box.h / Math.max(total, 1));
+    let y = box.y - total / 2, textY = box.y;
+    let placed = items.map(item => {
       const cy = y + item.h / 2;
       y += item.h + gap;
+      if (item === first) textY = cy;
       const drawn = item.draw(box.x, cy);
-      return item.kind === 'motif' ? drawn : movable(item.kind, p.id, item.data, drawn);
+      return item.kind === 'motif' ? drawn : movable(item.kind, p.id, item.data, drawn, item.index);
     }).join('');
+    placed += more.map(item => movable('text', p.id, item.data, item.draw(box.x, textY), item.index)).join('');
     return k < 1 ? `<g transform="translate(${box.x} ${box.y}) scale(${k.toFixed(3)}) translate(${-box.x} ${-box.y})">${placed}</g>` : placed;
   }
 
@@ -165,10 +200,13 @@
     return `<rect x="0" y="0" width="600" height="1240" fill="url(#${uid}-t-${p.id})" opacity="0.8" clip-path="url(#${uid}-c-${p.id})" pointer-events="none"/>`;
   }
 
-  /* options: uid (unique id prefix), selected (part id to outline), motif (motif object to outline) */
+  const glitterLayer = (p, uid) =>
+    `<rect x="0" y="0" width="600" height="1240" fill="url(#${uid}-glitter)" clip-path="url(#${uid}-c-${p.id})" pointer-events="none"/>`;
+
+  /* options: uid (unique id prefix), selected (part id to outline) */
   function svg(design, options = {}) {
     const uid = options.uid || 'px';
-    let defs = '', body = '';
+    let defs = glitterDefs(uid), body = '';
 
     for (const [key, v] of Object.entries(C.printColours)) {
       if (!v.stops) continue;
@@ -182,12 +220,11 @@
       defs += satin(`${uid}-f-${id}`, d.colour) + clipFor(p, uid);
       if (d.pattern) {
         // Plain fill rather than a gradient: gradients do not resolve inside tiles.
-        const ink = C.printColours[d.pattern.print].stops[d.pattern.print === 'black' ? 0 : 1];
         defs += `<pattern id="${uid}-t-${id}" patternUnits="userSpaceOnUse" width="60" height="60">` +
-          `<g transform="scale(0.6)" fill="${ink}">${PX.patterns[d.pattern.key][1]}</g></pattern>`;
+          `<g transform="scale(0.6)" fill="${inkPlain(d)}">${PX.patterns[d.pattern.key][1]}</g></pattern>`;
       }
-      const content = p.type === 'ring' ? ringContent(p, d, uid, options.motif) : boxContent(p, d, uid, options.motif);
-      body += `<g class="part" data-part="${id}">${partShape(p, d.colour, uid)}${tiled(p, d, uid)}${content}</g>`;
+      const content = p.type === 'ring' ? ringContent(p, d, uid) : boxContent(p, d, uid);
+      body += `<g class="part" data-part="${id}">${partShape(p, d.colour, uid)}${isGlitter(d.colour) ? glitterLayer(p, uid) : ''}${tiled(p, d, uid)}${content}</g>`;
     }
 
     if (options.selected && design.parts[options.selected].enabled) {
@@ -210,5 +247,5 @@
     return `<svg viewBox="${view}" aria-hidden="true"><defs>${satin(`${uid}-f-${p.id}`, colour)}</defs>${partShape(p, colour, uid)}</svg>`;
   }
 
-  PX.render = { svg, partThumb, fitText, esc };
+  PX.render = { svg, partThumb, fitText, esc, motifMm, isGlitter, centre: { x: CX, y: CY } };
 })();

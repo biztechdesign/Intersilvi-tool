@@ -6,7 +6,8 @@ PX.config = {
   client: 'Inter Silvi',
   model: { name: 'Champion Rosette', size: 'Ø 14 cm / Length 40 cm' },
   currency: '€',
-  pricing: { base: 12.5, extraPart: 1.0, fullColourLogo: 1.5, taxRate: 0.25 },
+  // glitterRibbon: the live designer adds 7 SEK per glitter part; this is the sample value in euros.
+  pricing: { base: 12.5, extraPart: 1.0, fullColourLogo: 1.5, glitterRibbon: 0.7, taxRate: 0.25 },
   maxTextLines: 3,
   maxTextLength: 90,
   maxLogoBytes: 2 * 1024 * 1024,
@@ -22,9 +23,24 @@ PX.config = {
     ['Dark green', '#136a52'], ['Olive', '#867c45'], ['Brown', '#724826'], ['Chocolate', '#5b3d2c'],
     ['Beige', '#dccfbe'], ['Sand', '#d3c8bb'], ['Grey', '#9d9d9d'], ['Black', '#171717']
   ],
-  metallics: [
-    ['Gold metallic', '#d4a537'], ['Silver metallic', '#b9bcc0'], ['Bronze metallic', '#b06a2c']
+  // Glitter ribbons, as in the live designer. They cannot be printed on.
+  glitters: [
+    ['Gold glitter', '#d4a537'], ['Silver glitter', '#b9bcc0'], ['Bronze glitter', '#b06a2c'], ['Rainbow glitter', '#c9a0dc'],
+    ['Pink glitter', '#e8909f'], ['Blue glitter', '#1f5fbf'], ['Red glitter', '#b5121b'], ['Lavender glitter', '#8f72c0'],
+    ['Green glitter', '#2e8b3d'], ['Yellow glitter', '#e3c21c'], ['Rose glitter', '#e3a493'], ['Lilac glitter', '#7b4bb0'],
+    ['Navy glitter', '#4a5a8a']
   ],
+  rainbow: '#c9a0dc', // the rainbow glitter is drawn in all colours
+  // The centre disc has its own colours ("Mittenfärg" in the live designer).
+  discColours: [
+    ['Cerise', '#d3418f'], ['Baby pink', '#ecaeb6'], ['Navy', '#2b2750'], ['Blue', '#333a8c'], ['Light blue', '#c2cfd8'],
+    ['Turquoise', '#20a0c2'], ['Green', '#2a7e34'], ['Light green', '#7cbc5f'], ['Yellow', '#f9d11b'], ['Orange', '#ea5a21'],
+    ['Red', '#cc040f'], ['White', '#f7f6f6'], ['Purple', '#8d4f99'], ['Lavender', '#c89cb0'], ['Black', '#080808'],
+    ['Bronze', '#996640'], ['Gold', '#857040'], ['Silver', '#8f8f8d'], ['Cream', '#ede4d2'], ['Dark green', '#28473d'],
+    ['Burgundy', '#912a3c'], ['Teal', '#008a93'], ['Sea blue', '#9bc7ba'], ['Golden yellow', '#f4a74d'], ['Denim', '#6699c3']
+  ],
+  // Quick choices for CMYK printing on the centre disc; any other colour can be picked too.
+  cmykColours: [['Black', '#141414'], ['White', '#ffffff'], ['Red', '#d40f2a'], ['Royal blue', '#0a4fd0'], ['Navy', '#0a3f72'], ['Green', '#1c553c']],
   printColours: {
     gold: { name: 'Gold metallic', stops: ['#8a6410', '#f6d874', '#a87a17'] },
     silver: { name: 'Silver metallic', stops: ['#777b80', '#f4f5f6', '#8d9196'] },
@@ -37,18 +53,10 @@ PX.config = {
   // Account choice in the Upload image dialog (samples from the mockup); the last one is the default.
   uploadAccounts: ['DEED . (DEED)', 'Akshay Dake'],
 
-  // Choices in the Add to cart dialog; the first value is the default.
-  // Tassels come from the website's colour chart. Fastener and cut type values are samples.
-  cartOptions: [
-    { id: 'tassels', name: 'Tassels', values: ['None', 'Dark cerise', 'Heather', 'Silver', 'Cerise', 'Bronze', 'Gold', 'Rainbow', 'Green', 'Aqua'] },
-    { id: 'fastener', name: 'Fastener', values: ['None', 'Safety pin', 'Clip', 'Hook'] },
-    { id: 'cutType', name: 'Cut type', values: ['None', 'Straight', 'Diagonal', 'V-cut'] }
-  ],
-
   parts: [
     { id: 'outer', name: 'Outer rosette', type: 'ring', radius: 210, arcRadius: 180, colour: '#ee1763' },
     { id: 'inner', name: 'Inner rosette', type: 'ring', radius: 142, arcRadius: 108, colour: '#d9a038' },
-    { id: 'disc', name: 'Centre disc', type: 'disc', radius: 86, colour: '#d9a038' },
+    { id: 'disc', name: 'Centre disc', type: 'disc', radius: 86, colour: '#f7f6f6' },
     { id: 'centre', name: 'Centre ribbon', type: 'ribbon', colour: '#d9a038',
       shape: 'M228 250H372L405 1215L352 1165L300 1215L248 1165L195 1215Z', box: { x: 300, y: 690, w: 130, h: 640 } },
     { id: 'sideL', name: 'Side ribbon (left)', type: 'ribbon', colour: '#0a4fd0',

@@ -476,6 +476,21 @@ dialog::backdrop { background: rgb(var(--ds-color-overlay) / 0.55); }
 .trophy #preview svg { width: 100%; height: 100%; }
 .trophy .stage .canvas { overflow: hidden; }
 .trophy #editor h2:not(:first-child) { margin-top: 20px; }
+#preview .handle { cursor: nwse-resize; touch-action: none; }
+#preview .handle.rotate { cursor: grab; }
+.tabs.four { grid-template-columns: repeat(4, 1fr); }
+/* Objects on the plate */
+.layers { display: grid; gap: 4px; margin-bottom: 14px; }
+.layer { display: flex; gap: 4px; align-items: center; }
+.layer > button:first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: var(--ctl-sm); text-align: left; }
+.layer > button.on { border-color: var(--ds-color-selected); background: var(--ds-color-selected-surface); }
+.layer b { flex: none; }
+.layer small { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ds-color-fg-muted); }
+.layer .dot { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgb(11 29 64 / 0.2); }
+.layer .icon-btn { width: var(--ctl-sm); height: var(--ctl-sm); }
+.edit-title { border-top: 1px solid var(--ds-color-line); padding-top: 14px; }
+.inline-colour { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.inline-colour input[type=color] { width: 56px; height: var(--ctl-sm); margin: 0; padding: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
