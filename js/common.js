@@ -22,6 +22,12 @@
     catch { toast('Browser storage is full or blocked – not saved'); return false; }
   };
 
+  /* The live shop has one cart for every product, so the count adds up both designers' items. */
+  function showCartCount() {
+    const n = list('px.cart').length + list('px.trophy.cart').length;
+    $('cartCount').textContent = n ? `(${n})` : '';
+  }
+
   function openModal(title, html) {
     $('modalTitle').textContent = title;
     $('modalBody').innerHTML = html;
@@ -80,5 +86,5 @@
     img.src = url;
   }
 
-  PX.ui = { $, icon, toast, read, list, write, openModal, encodeLink, decodeLink, shareDialog, copyLink, downloadPng };
+  PX.ui = { $, icon, toast, read, list, write, showCartCount, openModal, encodeLink, decodeLink, shareDialog, copyLink, downloadPng };
 })();

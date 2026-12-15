@@ -34,7 +34,7 @@ When a script or style changes, raise the `?v=` number on the links in both page
   (gold, silver, bronze) or CMYK (any colour; uploaded logos can keep their colours), never both
 - Text, motifs and logo on the centre disc form one print design with a Tool Number (Logo).
   The number is a placeholder made from the design until production numbers exist
-- Add to cart adds the design straight away, as in the live designer, with the tool number
+- Add to cart opens a summary (size, quantity, parts, colours, tool number, price) to check before adding
 - Several rosettes with different texts and quantities, with CSV upload and download
 
 ## Trophy designer
@@ -46,8 +46,10 @@ When a script or style changes, raise the `?v=` number on the links in both page
 
 ## Both
 
-The bottom bar shows a price breakdown with tax. In the trophy designer Add to cart opens a summary and the
-header has a cart; the rosette designer adds to the cart directly. Uploaded images can have their background or white removed, or
+The bottom bar shows a price breakdown with tax. In both designers Add to cart opens a summary to check first.
+Neither header has a cart: on the live site the shop's one header and
+footer wrap the designer. The Add to cart button shows the number of items in the cart, e.g. "Add to cart (2)",
+counting both products because the shop has one cart. Uploaded images can have their background or white removed, or
 their colours detected (up to 16) and changed one by one.
 
 Undo/redo, preview, share link, save, PNG download. On phones and tablets the

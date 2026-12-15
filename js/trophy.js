@@ -380,7 +380,7 @@
     $('modelName').textContent = multi ? `${T.name}, ${design.variants.length} texts` : `${T.name}, ${design.size} cm`;
     $('unitPrice').textContent = multi ? 'Varies by size' : money(unitPrice(design));
     PX.dialogs.renderPrices(prices(design), count(design));
-    $('cartCount').textContent = list('px.trophy.cart').length;
+    PX.ui.showCartCount();
   }
 
   function renderAll() { renderPanels(); renderPreview(); renderSummary(); buttons(); }
@@ -410,16 +410,6 @@
       : '<p>No saved designs yet. Use Save to keep one in this browser.</p>');
   }
 
-  function showCart() {
-    const items = list('px.trophy.cart').map(it => sanitize(it.design));
-    openModal('Trophy cart', items.length
-      ? items.map((d, i) => `<div class="item">${thumb(d, 'ct' + i)}<div><b>${T.name}</b><br>${count(d)} pcs · ${money(prices(d).total)} incl. tax</div>
-          <button data-action="openCart" data-value="${i}">${icon('edit')} Edit copy</button>
-          <button data-action="removeCart" data-value="${i}" title="Remove" aria-label="Remove">${icon('delete')}</button></div>`).join('')
-        + `<p class="total">Total price, incl. tax: ${money(items.reduce((s, d) => s + prices(d).total, 0))}</p><p class="hint">Checkout is not part of this prototype.</p>`
-      : '<p>Your cart is empty.</p>');
-  }
-
   function showAddToCart() {
     const bySize = T.sizes.map(s => [s.cm, lines(design).filter(l => l.size === s.cm).reduce((sum, l) => sum + l.qty, 0)]).filter(x => x[1]);
     const printed = design.items.filter(it => it.kind !== 'text' || it.value.trim());
@@ -427,6 +417,7 @@
     PX.dialogs.addToCart({
       specs: [
         ['Size', bySize.map(([cm, n]) => bySize.length > 1 ? `${cm} cm × ${n}` : `${cm} cm`).join(', ')],
+        ['Quantity', `${count(design)} pcs`],
         ['Printing method', cmyk ? 'Full colour' : 'Laser engraving'],
         ['Plate colour', T.plates[design.plate][0]]
       ],
@@ -529,9 +520,6 @@
     openDesign: v => { design = sanitize(list('px.trophy.designs')[v]?.design); selected = null; $('modal').close(); changed(); },
     deleteDesign: v => { const items = list('px.trophy.designs'); items.splice(Number(v), 1); write('px.trophy.designs', items); showDesigns(); },
     addToCart: showAddToCart,
-    cart: showCart,
-    openCart: v => { design = sanitize(list('px.trophy.cart')[v]?.design); selected = null; $('modal').close(); changed(); },
-    removeCart: v => { const items = list('px.trophy.cart'); items.splice(Number(v), 1); write('px.trophy.cart', items); showCart(); renderSummary(); },
     variants: showVariants,
     closeModal: () => $('modal').close()
   };

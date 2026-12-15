@@ -2,7 +2,7 @@
 (function () {
   const C = PX.config;
   const { esc, isGlitter, motifMm } = PX.render;
-  const { $, icon, toast, list, write, openModal } = PX.ui;
+  const { $, icon, toast, list, write, showCartCount, openModal } = PX.ui;
   const { money, quantity, totals, uploadField, tabButtons } = PX.dialogs;
   const partInfo = id => C.parts.find(p => p.id === id);
   const number = id => C.parts.findIndex(p => p.id === id) + 1;
@@ -492,6 +492,7 @@
     const p = prices(design);
     $('unitPrice').textContent = money(p.unit);
     PX.dialogs.renderPrices(p, p.n);
+    showCartCount();
   }
 
   function renderAll() {
@@ -515,11 +516,42 @@
       : '<p>No saved designs yet. Use Save to keep one in this browser.</p>');
   }
 
-  /* As in the live designer, Add to cart adds the design straight away; the tool number goes with it. */
+  /* Add to cart shows a summary to check before the design goes in the cart, as in the trophy designer.
+     The tool number goes with the design. */
   function addToCart() {
-    const items = list('px.cart');
-    items.push({ design: clone(design), toolNumber: toolNumber(design) });
-    if (write('px.cart', items)) toast('Added to cart');
+    const used = C.parts.filter(p => design.parts[p.id].enabled);
+    const nameOf = (hex, source) => source.find(c => c[1] === hex)?.[0] || hex;
+    const tool = toolNumber(design);
+    // Each part's colour, then each print colour once.
+    const inks = new Map();
+    for (const p of used) {
+      const d = design.parts[p.id];
+      if (!hasPrint(d)) continue;
+      if (d.ink === 'cmyk') inks.set('cmyk:' + d.cmyk, { name: `${C.printColours.cmyk.name}: ${nameOf(d.cmyk, C.cmykColours)}`, background: d.cmyk });
+      else inks.set(d.ink, { name: `Print: ${C.printColours[d.ink].name}`, background: inkSwatch(C.printColours[d.ink]) });
+    }
+    PX.dialogs.addToCart({
+      specs: [
+        ['Size', C.model.size],
+        ['Quantity', `${pieces(design)} pcs`],
+        ['Parts', used.map(p => p.name).join(', ')],
+        ...(tool ? [['Tool Number (Logo)', tool]] : [])
+      ],
+      colours: [
+        ...used.map(p => {
+          const hex = design.parts[p.id].colour;
+          return { name: `${p.name}: ${nameOf(hex, isDisc(p.id) ? C.discColours : [...C.colours, ...C.glitters])}`,
+            background: hex === C.rainbow ? RAINBOW : isGlitter(hex) ? gradient([hex, '#fff6', hex]) : hex };
+        }),
+        ...inks.values()
+      ],
+      price: prices(design),
+      onConfirm: () => {
+        const items = list('px.cart');
+        items.push({ design: clone(design), toolNumber: tool });
+        if (write('px.cart', items)) { showCartCount(); toast('Added to cart'); }
+      }
+    });
   }
 
   function showVariants() {
