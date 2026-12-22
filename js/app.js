@@ -19,9 +19,11 @@
   const MOTIF_MM = [5, 60];
   const degrees = v => ((Math.round(v) % 360) + 360) % 360;
 
-  /* Text runs along a ribbon unless the customer chooses horizontal. */
+  /* stacked: upright letters below each other. vertical: the line turned along the ribbon.
+     New text on a ribbon is stacked, as in the live designer. */
+  const ORIENTATIONS = ['stacked', 'vertical', 'horizontal'];
   const newText = (id, value = '') => ({ value, font: C.fonts[0], size: 8, bold: false, italic: false, align: 'center',
-    orientation: partInfo(id).type === 'ribbon' ? 'vertical' : 'horizontal', rotate: 0, dx: 0, dy: 0 });
+    orientation: partInfo(id).type === 'ribbon' ? 'stacked' : 'horizontal', rotate: 0, dx: 0, dy: 0 });
   const newMotif = (key, id) => ({ key, size: motifMm(partInfo(id)), flipX: false, flipY: false, rotate: 0, dx: 0, dy: 0 });
   const newLogo = (image, size = 35) => ({ sample: null, src: null, description: '', account: '', size, original: false, rotate: 0, flipX: false, flipY: false, dx: 0, dy: 0, ...image });
 
@@ -86,7 +88,7 @@
       const texts = Array.isArray(s.texts) ? s.texts : s.text && typeof s.text.value === 'string' && s.text.value.trim() ? [s.text] : [];
       t.texts = texts.filter(x => x && typeof x === 'object').slice(0, MAX_TEXTS).map(x => ({
         value: str(x.value), font: oneOf(x.font, C.fonts, C.fonts[0]), size: num(x.size, 3, 30, 8), bold: !!x.bold, italic: !!x.italic,
-        align: oneOf(x.align, ['left', 'center', 'right'], 'center'), orientation: oneOf(x.orientation, ['horizontal', 'vertical'], newText(p.id).orientation),
+        align: oneOf(x.align, ['left', 'center', 'right'], 'center'), orientation: oneOf(x.orientation, ORIENTATIONS, p.type === 'ribbon' ? 'vertical' : 'horizontal'),
         rotate: num(x.rotate, -180, 180, 0), ...offset(x)
       }));
       // Glitter cannot be printed on.
@@ -428,14 +430,17 @@
         <div class="row">
           <button class="toggle ${t.bold ? 'on' : ''}" data-action="bold" title="Bold" aria-label="Bold" aria-pressed="${t.bold}">${icon('format_bold')}</button>
           <button class="toggle ${t.italic ? 'on' : ''}" data-action="italic" title="Italic" aria-label="Italic" aria-pressed="${t.italic}">${icon('format_italic')}</button>
-          ${ring ? '' : ['left', 'center', 'right'].map(a => `<button class="toggle ${t.align === a ? 'on' : ''}" data-action="align" data-value="${a}" title="Align ${a}" aria-label="Align ${a}" aria-pressed="${t.align === a}">${icon('format_align_' + a)}</button>`).join('')}
+          ${ring ? '' : ['left', 'center', 'right'].map(a => {
+            const side = t.orientation === 'stacked' ? { left: 'top', center: 'center', right: 'bottom' }[a] : a;
+            return `<button class="toggle ${t.align === a ? 'on' : ''}" data-action="align" data-value="${a}" title="Align ${side}" aria-label="Align ${side}" aria-pressed="${t.align === a}">${icon((t.orientation === 'stacked' ? 'vertical_align_' : 'format_align_') + side)}</button>`;
+          }).join('')}
           ${tool('deleteText', '', `Delete text ${i + 1}`, 'delete')}
         </div>
         <label class="field">Text size: <output>${t.size}</output> mm<input type="range" data-text="size" min="3" max="30" value="${t.size}"></label>
         <label class="field">Rotate: <output>${t.rotate}</output>°<input type="range" data-text="rotate" min="-180" max="180" step="5" value="${t.rotate}"></label>
         ${ring ? '<p class="hint">Text on rings follows the curve on one line.</p>' : `<div class="segmented">
-          <button class="${t.orientation === 'vertical' ? 'on' : ''}" data-action="orientation" data-value="vertical">${icon('text_rotate_vertical')} Along ribbon</button>
-          <button class="${t.orientation === 'horizontal' ? 'on' : ''}" data-action="orientation" data-value="horizontal">${icon('text_rotation_none')} Horizontal</button></div>`}
+          ${[['stacked', 'Stacked'], ['vertical', 'Along ribbon'], ['horizontal', 'Horizontal']].map(([k, name]) =>
+            `<button class="${t.orientation === k ? 'on' : ''}" data-action="orientation" data-value="${k}" aria-pressed="${t.orientation === k}">${name}</button>`).join('')}</div>`}
         <p class="warn" id="fitWarning"></p>
         ${inkPicker()}${variantsCallout()}${toolNote()}`;
     },
@@ -466,7 +471,9 @@
     const width = p.type === 'ring' ? p.arcRadius * Math.PI * 0.9
       : p.type === 'disc' ? 140 : t.orientation === 'vertical' ? p.box.h * 0.8 : p.box.w;
     const value = p.type === 'ring' ? t.value.replace(/\n+/g, ' ') : t.value;
-    el.textContent = value.trim() && PX.render.fitText({ ...t, value }, width).shrunk
+    const fit = p.type !== 'ring' && t.orientation === 'stacked'
+      ? PX.render.fitStackedOn(p, current(), current().texts.indexOf(t)) : PX.render.fitText({ ...t, value }, width);
+    el.textContent = value.trim() && fit.shrunk
       ? 'Text was made smaller to fit this part.' : '';
   }
 

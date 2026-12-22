@@ -113,6 +113,52 @@
     return { lines, size, shrunk: size < wanted - 0.5 };
   }
 
+  /* Splits a line into the letters a reader sees, so accents and emoji stay whole. */
+  const segmenter = window.Intl?.Segmenter ? new Intl.Segmenter() : null;
+  const letters = line => segmenter ? [...segmenter.segment(line.normalize('NFC'))].map(s => s.segment) : Array.from(line.normalize('NFC'));
+
+  /* Stacked text: upright letters below each other, one column per line of text.
+     Row heights and column gaps are in font sizes. Shrinks to fit the part like fitText. */
+  const STACK_ROW = 1.1, STACK_SPACE = 0.6, STACK_GAP = 0.3;
+  function fitStacked(t, box, room = box.h * 0.8) {
+    const wanted = t.size * C.unitsPerMm;
+    measure.font = `${t.italic ? 'italic ' : ''}${t.bold ? 'bold ' : ''}100px "${t.font}"`;
+    const columns = t.value.split('\n').map(line => {
+      let height = 0, width = 0;
+      const rows = letters(line).map(char => {
+        const row = { char, top: height, space: !char.trim() };
+        height += row.space ? STACK_SPACE : STACK_ROW;
+        width = Math.max(width, measure.measureText(char).width / 100);
+        return row;
+      });
+      return { rows, height, width };
+    });
+    const height = Math.max(0.01, ...columns.map(c => c.height));
+    const width = Math.max(0.01, columns.reduce((s, c) => s + c.width, 0) + STACK_GAP * (columns.length - 1));
+    const size = Math.min(wanted, room / height, box.w / width);
+    return { columns, size, height: height * size, width: width * size, shrunk: size < wanted - 0.5 };
+  }
+
+  /* The box items are placed in, and the gap between them. */
+  const boxOf = p => p.type === 'disc' ? { x: CX, y: CY, w: 140, h: 150 } : p.box;
+  const gapOf = p => boxOf(p).w > boxOf(p).h ? 4 : p.type === 'disc' ? 2 : 36;
+  const logoHeight = (p, d) => Math.min(d.logo.size * C.unitsPerMm, boxOf(p).w * 1.1, boxOf(p).h);
+
+  /* The rosette covers the top of the centre ribbon: the first height that can be seen. */
+  const visibleTop = p => {
+    const top = p.box.y - p.box.h / 2;
+    return p.type === 'ribbon' ? Math.max(top, CY + part('outer').radius + 8) : top;
+  };
+
+  /* Fits stacked text i of a part. Text 1 leaves room for the logo and motifs it is stacked with. */
+  function fitStackedOn(p, d, i) {
+    const box = boxOf(p);
+    if (i || p.type !== 'ribbon') return fitStacked(d.texts[i], box);
+    const others = (d.logo ? logoHeight(p, d) + gapOf(p) : 0) + (d.motifs.length ? motifMm(p) * C.unitsPerMm + gapOf(p) : 0);
+    const room = box.y + box.h / 2 - visibleTop(p) - others;
+    return fitStacked(d.texts[i], box, Math.min(box.h * 0.8, Math.max(box.h * 0.3, room)));
+  }
+
   const textAttrs = (t, size, fill) =>
     `font-family="${esc(t.font)}" font-size="${size.toFixed(1)}" font-weight="${t.bold ? 700 : 400}" font-style="${t.italic ? 'italic' : 'normal'}" fill="${fill}"`;
 
@@ -142,16 +188,35 @@
 
   /* Disc, ribbons and bands: logo, texts and motifs stacked and centred in the part's box. */
   function boxContent(p, d, uid) {
-    const box = p.type === 'disc' ? { x: CX, y: CY, w: 140, h: 150 } : p.box;
-    const horizontalPart = box.w > box.h;
+    const box = boxOf(p);
     const fill = inkFill(d, uid);
     const items = [];
 
     if (d.logo) {
-      const size = Math.min(d.logo.size * C.unitsPerMm, box.w * 1.1, box.h);
+      const size = logoHeight(p, d);
       items.push({ kind: 'logo', data: d.logo, h: size, draw: (x, y) => logoSvg(d, x, y, size, uid, `${uid}-m-${p.id}`) });
     }
+    const stackedItem = (t, index) => {
+      const fit = fitStackedOn(p, d, index);
+      return {
+        kind: 'text', data: t, index, h: fit.height,
+        draw: (x, y) => {
+          let left = x - fit.width / 2, out = '';
+          for (const c of fit.columns) {
+            const cx = left + c.width * fit.size / 2, spare = fit.height - c.height * fit.size;
+            // Left, centre and right alignment become top, middle and bottom.
+            const top = y - fit.height / 2 + spare * { left: 0, center: 0.5, right: 1 }[t.align];
+            for (const r of c.rows) {
+              if (!r.space) out += `<tspan x="${cx.toFixed(1)}" y="${(top + (r.top + 0.84) * fit.size).toFixed(1)}">${esc(r.char)}</tspan>`;
+            }
+            left += (c.width + STACK_GAP) * fit.size;
+          }
+          return `<g transform="rotate(${t.rotate} ${x} ${y})"><text ${textAttrs(t, fit.size, fill)} text-anchor="middle">${out}</text></g>`;
+        }
+      };
+    };
     const textItem = (t, index) => {
+      if (t.orientation === 'stacked') return stackedItem(t, index);
       const vertical = t.orientation === 'vertical';
       const fit = fitText(t, vertical ? box.h * 0.8 : box.w);
       const lh = fit.size * 1.15;
@@ -180,10 +245,11 @@
     const more = d.texts.map((t, i) => i && t.value.trim() ? textItem(t, i) : null).filter(Boolean);
     if (!items.length && !more.length) return '';
 
-    const gap = horizontalPart ? 4 : p.type === 'disc' ? 2 : 36;
+    const gap = gapOf(p);
     const total = items.reduce((s, i) => s + i.h, 0) + gap * (items.length - 1);
     const k = Math.min(1, box.h / Math.max(total, 1));
     let y = box.y - total / 2, textY = box.y;
+    if (p.type === 'ribbon' && k === 1 && first?.data.orientation === 'stacked') y = Math.max(y, visibleTop(p));
     let placed = items.map(item => {
       const cy = y + item.h / 2;
       y += item.h + gap;
@@ -247,5 +313,5 @@
     return `<svg viewBox="${view}" aria-hidden="true"><defs>${satin(`${uid}-f-${p.id}`, colour)}</defs>${partShape(p, colour, uid)}</svg>`;
   }
 
-  PX.render = { svg, partThumb, fitText, esc, motifMm, isGlitter, centre: { x: CX, y: CY } };
+  PX.render = { svg, partThumb, fitText, fitStackedOn, esc, motifMm, isGlitter, centre: { x: CX, y: CY } };
 })();

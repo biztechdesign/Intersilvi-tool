@@ -193,7 +193,7 @@ h3 { font-size: 14px; line-height: 1.4; font-weight: 700; margin: 16px 0 8px; }
 
 /* Segmented choice (e.g. Plain colours / Metallic band): pill group */
 .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; margin: 8px 0 12px; padding: 3px; background: var(--ds-color-surface-soft); border-radius: var(--ds-radius-pill); }
-.segmented button { height: var(--ctl-sm); border: 0; border-radius: var(--ds-radius-pill); background: none; font-size: 13px; font-weight: 600; }
+.segmented button { height: var(--ctl-sm); padding: 0 4px; border: 0; border-radius: var(--ds-radius-pill); background: none; font-size: 13px; font-weight: 600; }
 .segmented button.on { background: var(--ds-color-surface); box-shadow: var(--ds-shadow-xs) !important; font-weight: 700; }
 
 .row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
