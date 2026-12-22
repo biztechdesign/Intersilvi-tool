@@ -27,7 +27,7 @@ When a script or style changes, raise the `?v=` number on the links in both page
 - Plain colours or glitter ribbons (the live designer's 13 glitter colours, sample surcharge per glitter part).
   Glitter cannot be printed on: choosing it removes the part's texts, motifs, logo and pattern
 - The centre disc has its own colours (from the live designer) and no patterns
-- Several texts and several motifs per part. Text on a ribbon is stacked (upright letters below each other) by default, and can also run along the ribbon or horizontally; motifs can be resized
+- Several texts and several motifs per part. Text on a ribbon is stacked (upright letters below each other) by default, and can also be horizontal; motifs can be resized
   (slider or corner handle), flipped, rotated and duplicated
 - Drag text, logo or motif on the preview; each stays inside its own part
 - One print colour per part for everything printed on it. The centre disc prints either metallic

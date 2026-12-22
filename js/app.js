@@ -19,9 +19,9 @@
   const MOTIF_MM = [5, 60];
   const degrees = v => ((Math.round(v) % 360) + 360) % 360;
 
-  /* stacked: upright letters below each other. vertical: the line turned along the ribbon.
-     New text on a ribbon is stacked, as in the live designer. */
-  const ORIENTATIONS = ['stacked', 'vertical', 'horizontal'];
+  /* stacked: upright letters below each other. New text on a ribbon is stacked, as in the live designer. */
+  const ORIENTATIONS = ['stacked', 'horizontal'];
+  const turned = new WeakSet(); // texts from older designs that ran sideways and are now stacked
   const newText = (id, value = '') => ({ value, font: C.fonts[0], size: 8, bold: false, italic: false, align: 'center',
     orientation: partInfo(id).type === 'ribbon' ? 'stacked' : 'horizontal', rotate: 0, dx: 0, dy: 0 });
   const newMotif = (key, id) => ({ key, size: motifMm(partInfo(id)), flipX: false, flipY: false, rotate: 0, dx: 0, dy: 0 });
@@ -86,11 +86,16 @@
       }
       // Designs saved before several texts existed have a single `text`.
       const texts = Array.isArray(s.texts) ? s.texts : s.text && typeof s.text.value === 'string' && s.text.value.trim() ? [s.text] : [];
-      t.texts = texts.filter(x => x && typeof x === 'object').slice(0, MAX_TEXTS).map(x => ({
-        value: str(x.value), font: oneOf(x.font, C.fonts, C.fonts[0]), size: num(x.size, 3, 30, 8), bold: !!x.bold, italic: !!x.italic,
-        align: oneOf(x.align, ['left', 'center', 'right'], 'center'), orientation: oneOf(x.orientation, ORIENTATIONS, p.type === 'ribbon' ? 'vertical' : 'horizontal'),
-        rotate: num(x.rotate, -180, 180, 0), ...offset(x)
-      }));
+      t.texts = texts.filter(x => x && typeof x === 'object').slice(0, MAX_TEXTS).map(x => {
+        const text = {
+          value: str(x.value), font: oneOf(x.font, C.fonts, C.fonts[0]), size: num(x.size, 3, 30, 8), bold: !!x.bold, italic: !!x.italic,
+          align: oneOf(x.align, ['left', 'center', 'right'], 'center'),
+          orientation: oneOf(x.orientation, ORIENTATIONS, x.orientation === 'vertical' ? 'stacked' : newText(p.id).orientation),
+          rotate: num(x.rotate, -180, 180, 0), ...offset(x)
+        };
+        if (text.orientation === 'stacked' && x.orientation !== 'stacked') turned.add(text);
+        return text;
+      });
       // Glitter cannot be printed on.
       if (isGlitter(t.colour)) Object.assign(t, { pattern: null, motifs: [], texts: [], logo: null });
     }
@@ -255,6 +260,17 @@
       }
     }
     data.dx = best.dx; data.dy = best.dy;
+  }
+
+  /* Stacked text is longer than the sideways text of older designs: moves it back on its part, clear of other items. */
+  function settleTurned() {
+    let any = false;
+    for (const p of C.parts) design.parts[p.id].texts.forEach((t, i) => {
+      if (!turned.has(t)) return;
+      settle(p.id, 'text', i, true);
+      any = true;
+    });
+    return any;
   }
 
   /* The item being edited in the open tab. */
@@ -439,7 +455,7 @@
         <label class="field">Text size: <output>${t.size}</output> mm<input type="range" data-text="size" min="3" max="30" value="${t.size}"></label>
         <label class="field">Rotate: <output>${t.rotate}</output>°<input type="range" data-text="rotate" min="-180" max="180" step="5" value="${t.rotate}"></label>
         ${ring ? '<p class="hint">Text on rings follows the curve on one line.</p>' : `<div class="segmented">
-          ${[['stacked', 'Stacked'], ['vertical', 'Along ribbon'], ['horizontal', 'Horizontal']].map(([k, name]) =>
+          ${[['stacked', 'Stacked'], ['horizontal', 'Horizontal']].map(([k, name]) =>
             `<button class="${t.orientation === k ? 'on' : ''}" data-action="orientation" data-value="${k}" aria-pressed="${t.orientation === k}">${name}</button>`).join('')}</div>`}
         <p class="warn" id="fitWarning"></p>
         ${inkPicker()}${variantsCallout()}${toolNote()}`;
@@ -469,7 +485,7 @@
     const el = $('fitWarning'), p = partInfo(selected), t = currentText();
     if (!el || !t) return;
     const width = p.type === 'ring' ? p.arcRadius * Math.PI * 0.9
-      : p.type === 'disc' ? 140 : t.orientation === 'vertical' ? p.box.h * 0.8 : p.box.w;
+      : p.type === 'disc' ? 140 : p.box.w;
     const value = p.type === 'ring' ? t.value.replace(/\n+/g, ' ') : t.value;
     const fit = p.type !== 'ring' && t.orientation === 'stacked'
       ? PX.render.fitStackedOn(p, current(), current().texts.indexOf(t)) : PX.render.fitText({ ...t, value }, width);
@@ -716,7 +732,7 @@
       if (write('px.designs', items.slice(0, 20))) toast('Design saved in this browser');
     },
     designs: showDesigns,
-    openDesign: v => { design = sanitize(list('px.designs')[v]?.design); $('modal').close(); changed(); },
+    openDesign: v => { design = sanitize(list('px.designs')[v]?.design); $('modal').close(); renderAll(); settleTurned(); changed(); },
     deleteDesign: v => { const items = list('px.designs'); items.splice(Number(v), 1); write('px.designs', items); showDesigns(); },
     addToCart,
     variants: showVariants,
@@ -913,4 +929,9 @@
   $('modelName').textContent = C.model.name;
   $('modelSize').textContent = C.model.size;
   renderAll();
+  if (settleTurned()) {
+    history = [JSON.stringify(design)];
+    write('px.current', design);
+    renderAll();
+  }
 })();

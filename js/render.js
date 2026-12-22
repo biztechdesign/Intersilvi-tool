@@ -217,19 +217,15 @@
     };
     const textItem = (t, index) => {
       if (t.orientation === 'stacked') return stackedItem(t, index);
-      const vertical = t.orientation === 'vertical';
-      const fit = fitText(t, vertical ? box.h * 0.8 : box.w);
+      const fit = fitText(t, box.w);
       const lh = fit.size * 1.15;
       const block = lh * fit.lines.length;
-      const width = Math.max(...fit.lines.map(l => (measure.measureText(l).width / 100) * fit.size));
       return {
-        kind: 'text', data: t, index, h: vertical ? width : block,
+        kind: 'text', data: t, index, h: block,
         draw: (x, y) => {
           const anchor = { left: 'start', center: 'middle', right: 'end' }[t.align];
-          const span = vertical ? width : box.w;
-          const tx = x + (t.align === 'left' ? -span / 2 : t.align === 'right' ? span / 2 : 0);
-          const angle = t.rotate + (vertical ? -90 : 0);
-          return `<g transform="rotate(${angle} ${x} ${y})"><text ${textAttrs(t, fit.size, fill)} text-anchor="${anchor}">` +
+          const tx = x + (t.align === 'left' ? -box.w / 2 : t.align === 'right' ? box.w / 2 : 0);
+          return `<g transform="rotate(${t.rotate} ${x} ${y})"><text ${textAttrs(t, fit.size, fill)} text-anchor="${anchor}">` +
             fit.lines.map((l, i) => `<tspan x="${tx}" y="${(y - block / 2 + lh * i + lh * 0.76).toFixed(1)}">${esc(l) || ' '}</tspan>`).join('') +
             '</text></g>';
         }
