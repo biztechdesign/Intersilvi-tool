@@ -35,7 +35,10 @@
     parts.disc.logo = newLogo({ sample: 'intersilvi' });
     parts.centre.texts = [{ ...newText('centre', 'BEST IN SHOW'), bold: true }];
     parts.centre.motifs = [newMotif('paw', 'centre')];
-    return { parts, quantity: 1, variants: { part: 'centre', rows: [] } };
+    PX.render.arrange(partInfo('centre'), parts.centre);
+    parts.centre.motifs[0].dy = 400; // near the end of the ribbon, so the text has room to grow
+    // layout 2: every item has its own place. Older designs are converted in sanitize.
+    return { layout: 2, parts, quantity: 1, variants: { part: 'centre', rows: [] } };
   }
 
   const hasPrint = d => !!(d.logo || d.pattern || d.motifs.length || d.texts.some(t => t.value.trim()));
@@ -98,6 +101,7 @@
       });
       // Glitter cannot be printed on.
       if (isGlitter(t.colour)) Object.assign(t, { pattern: null, motifs: [], texts: [], logo: null });
+      if (raw.layout !== 2) PX.render.arrange(p, t);
     }
     d.quantity = Math.round(num(raw.quantity, 1, 999, 1));
     const v = raw.variants || {};
@@ -180,16 +184,18 @@
   const shapes = {};
   const NS = 'http://www.w3.org/2000/svg';
 
-  function contains(p, x, y) {
-    if (p.radius) return Math.hypot(x - PX.render.centre.x, y - PX.render.centre.y) <= p.radius - 6;
+  function contains(p, x, y, margin = -6) {
+    if (p.radius) return Math.hypot(x - PX.render.centre.x, y - PX.render.centre.y) <= p.radius + margin;
     shapes[p.id] = shapes[p.id] || new Path2D(p.shape);
     return hit.isPointInPath(shapes[p.id], x, y);
   }
 
-  /* The part seen at a point: the last one drawn there, so parts on top hide the ones below. */
-  function partAt(x, y) {
+  /* The part seen at a point: the last one drawn there, so parts on top hide the ones below.
+     Items on a ribbon or band (id) stay a little clear of the round parts. */
+  function partAt(x, y, id) {
     let top = null;
-    for (const id of C.drawOrder) if (design.parts[id].enabled && contains(partInfo(id), x, y)) top = id;
+    const margin = partInfo(id).radius ? -6 : 8;
+    for (const k of C.drawOrder) if (design.parts[k].enabled && contains(partInfo(k), x, y, margin)) top = k;
     return top;
   }
 
@@ -203,7 +209,7 @@
       const m = toRoot.multiply(node.getScreenCTM());
       for (const [x, y] of points) {
         const q = new DOMPoint(x, y).matrixTransform(m);
-        if (partAt(q.x, q.y) !== id) n++;
+        if (partAt(q.x, q.y, id) !== id) n++;
       }
     };
     const texts = el.querySelectorAll('text');
@@ -245,13 +251,13 @@
   }
 
   /* Moves an item that sticks out of its part to the nearest spot where it fits, if there is one.
-     A new item (free) also looks for a spot where it does not cover other items. */
+     A new item (free) also looks for a spot where it does not cover other items. Long text may have to move further. */
   function settle(id, kind, index, free = false) {
     const el = find(id, kind, index), data = dataOf(id, kind, index);
     if (!el || !data) return;
     const cost = () => outside(el, id) * 100 + (free ? overlaps(el, id) : 0);
     let best = { n: cost(), dx: data.dx, dy: data.dy };
-    search: for (let r = 8; best.n && r <= (free ? 320 : 160); r += 8) {
+    search: for (let r = 8; best.n && r <= (free || kind === 'text' ? 320 : 160); r += 8) {
       for (let a = 0; a < 12; a++) {
         const dx = Math.round(data.dx + Math.cos(a / 6 * Math.PI) * r), dy = Math.round(data.dy + Math.sin(a / 6 * Math.PI) * r);
         el.setAttribute('transform', `translate(${dx} ${dy})`);
@@ -283,12 +289,28 @@
     return null;
   }
 
+  /* A new item found no free spot (e.g. text next to the logo on the centre disc): the part's items are
+     placed below each other again, smaller if needed. Parts with several texts or motifs are left as they are. */
+  function makeRoom([kind, index]) {
+    const p = partInfo(selected), d = current();
+    if (p.type === 'ring' || d.texts.length > 1 || d.motifs.length > 1 || !overlaps(find(selected, kind, index), selected)) return;
+    const items = [d.logo, ...d.texts, ...d.motifs].filter(Boolean);
+    for (const item of items) item.dx = item.dy = 0;
+    PX.render.arrange(p, d);
+    renderPreview();
+    settle(selected, kind, index, true);
+  }
+
   /* Re-renders after an item changed size or place, keeping it on its part, and records an undo step.
      free: the item is new, so it also moves off other items. */
   function placed(free = false) {
     renderAll();
     const a = active();
-    if (a) { settle(selected, a[0], a[1], free); renderPreview(); }
+    if (a) {
+      settle(selected, a[0], a[1], free);
+      if (free) { renderPreview(); makeRoom(a); }
+      renderPreview();
+    }
     commit();
   }
 
@@ -488,7 +510,7 @@
       : p.type === 'disc' ? 140 : p.box.w;
     const value = p.type === 'ring' ? t.value.replace(/\n+/g, ' ') : t.value;
     const fit = p.type !== 'ring' && t.orientation === 'stacked'
-      ? PX.render.fitStackedOn(p, current(), current().texts.indexOf(t)) : PX.render.fitText({ ...t, value }, width);
+      ? PX.render.fitStackedOn(p, t) : PX.render.fitText({ ...t, value }, width);
     el.textContent = value.trim() && fit.shrunk
       ? 'Text was made smaller to fit this part.' : '';
   }
@@ -587,7 +609,7 @@
       rows: own ? v.rows : [{ text, qty: design.quantity }], locked: !!text.trim(),
       maxLines: C.maxTextLines, maxLength: C.maxTextLength, maxRows: MAX_ROWS, filename: 'rosette-texts.csv',
       onSubmit: (rows, single) => {
-        const target = design.parts[part];
+        const target = design.parts[part], before = find(part, 'text', 0), covered = before ? overlaps(before, part) : 0;
         if (single.text.trim()) {
           target.enabled = true;
           if (target.texts[0]) target.texts[0].value = single.text;
@@ -595,6 +617,10 @@
         }
         if (!rows.length) design.quantity = single.qty;
         design.variants = { part, rows };
+        renderAll();
+        // A longer text stays on its part and moves off items it did not cover before.
+        const el = find(part, 'text', 0);
+        if (el) settle(part, 'text', 0, overlaps(el, part) > covered);
         changed();
         if (rows.length) toast(`${pieces(design)} rosettes with ${rows.length} different texts. The preview shows the first.`);
       }
@@ -746,6 +772,13 @@
     if (el && !el.disabled) actions[el.dataset.action]?.(el.dataset.value);
   });
 
+  /* The text being typed or resized: where it was, and how many items it covered. */
+  let editing = null;
+  const startEditing = () => {
+    const i = current().texts.indexOf(currentText()), el = find(selected, 'text', i), t = currentText();
+    editing = editing || { dx: t.dx, dy: t.dy, covered: el ? overlaps(el, selected) : 0 };
+  };
+
   // Live updates while typing or sliding; the panel is not rebuilt, so focus is kept.
   document.addEventListener('input', e => {
     const el = e.target;
@@ -755,12 +788,15 @@
       const lines = el.value.split('\n');
       if (lines.length > C.maxTextLines) el.value = lines.slice(0, C.maxTextLines).join('\n');
       edited();
+      startEditing();
       currentText().value = el.value;
       if (design.variants.part === selected && design.variants.rows.length && textIndex === 0) design.variants.rows[0].text = el.value;
       $('textCount').textContent = `${el.value.length} / ${C.maxTextLength}`;
     } else if (el.dataset.text) {
       edited();
+      startEditing();
       currentText()[el.dataset.text] = el.type === 'range' ? Number(el.value) : el.value;
+      if (el.dataset.text === 'size') Object.assign(currentText(), { dx: editing.dx, dy: editing.dy });
     } else if (el.id === 'motifRotate') {
       edited();
       currentMotif().rotate = degrees(Number(el.value) || 0);
@@ -778,6 +814,11 @@
     if (out) out.textContent = el.value;
     if ($('removePart')?.hidden) { $('removePart').hidden = false; renderParts(); renderSummary(); }
     renderPreview();
+    // Growing text moves only as far as needed to stay on its part, and back when it shrinks.
+    if (el.dataset.text === 'size') {
+      settle(selected, 'text', current().texts.indexOf(currentText()));
+      renderPreview();
+    }
     updateFitWarning();
   });
 
@@ -794,7 +835,13 @@
     // A bigger or rotated item may stick out of its part: move it back on.
     if (['textValue', 'motifRotate', 'motifSize', 'logoSize', 'logoRotate'].includes(el.id) || el.dataset.text) {
       const a = active();
-      if (a) { settle(selected, ...a); renderPreview(); }
+      if (a) {
+        // Longer text also moves off items it did not cover before.
+        const item = find(selected, ...a);
+        settle(selected, ...a, el.id === 'textValue' && !!item && !!editing && overlaps(item, selected) > editing.covered);
+        renderPreview();
+      }
+      editing = null;
       if (el.id === 'textValue' || el.id === 'motifSize') renderEditor();
     }
     if (el.id === 'cmykColour') renderEditor();
@@ -839,6 +886,7 @@
       const c = ringText ? new DOMPoint(PX.render.centre.x, PX.render.centre.y).matrixTransform(el.getScreenCTM())
         : new DOMPoint(b.x + b.width / 2, b.y + b.height / 2).matrixTransform(el.getScreenCTM());
       drag = { mode: handle.dataset.handle, id: selected, kind, index, data, c, size: data.size, rotate: data.rotate || 0,
+        dx: data.dx, dy: data.dy,
         dist: Math.max(5, Math.hypot(e.clientX - c.x, e.clientY - c.y)), angle: Math.atan2(e.clientY - c.y, e.clientX - c.x), n: outside(el, selected) };
       $('preview').setPointerCapture(e.pointerId);
       e.preventDefault();
@@ -887,9 +935,10 @@
     drag.moved = true;
   });
 
-  /* Resize or rotate with a handle. A change that would push the item over the edge of its part is not made. */
+  /* Resize or rotate with a handle. A change that would push the item over the edge of its part is not made.
+     Growing text first moves as far as needed to stay on its part. */
   function transform(e) {
-    const { kind, data } = drag, key = drag.mode === 'resize' ? 'size' : 'rotate', was = data[key];
+    const { kind, data } = drag, key = drag.mode === 'resize' ? 'size' : 'rotate', was = data[key], at = { dx: data.dx, dy: data.dy };
     let value;
     if (key === 'size') {
       const [min, max] = LIMITS[kind];
@@ -899,9 +948,12 @@
     }
     if (value === was) return;
     data[key] = value;
+    const slides = kind === 'text' && key === 'size' && partInfo(drag.id).type !== 'ring';
+    if (slides) Object.assign(data, { dx: drag.dx, dy: drag.dy });
     renderPreview();
+    if (slides && outside(find(drag.id, kind, drag.index), drag.id)) { settle(drag.id, kind, drag.index); renderPreview(); }
     const n = outside(find(drag.id, kind, drag.index), drag.id);
-    if (n && n > drag.n) { data[key] = was; renderPreview(); return; }
+    if (n && n > drag.n) { data[key] = was; Object.assign(data, at); renderPreview(); return; }
     drag.n = n;
     drag.moved = true;
   }

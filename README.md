@@ -29,7 +29,8 @@ When a script or style changes, raise the `?v=` number on the links in both page
 - The centre disc has its own colours (from the live designer) and no patterns
 - Several texts and several motifs per part. Text on a ribbon is stacked (upright letters below each other) by default, and can also be horizontal; motifs can be resized
   (slider or corner handle), flipped, rotated and duplicated
-- Drag text, logo or motif on the preview; each stays inside its own part
+- Drag text, logo or motif on the preview; each stays inside its own part.
+  Every item keeps its own place: resizing or editing one never moves another
 - One print colour per part for everything printed on it. The centre disc prints either metallic
   (gold, silver, bronze) or CMYK (any colour; uploaded logos can keep their colours), never both
 - Text, motifs and logo on the centre disc form one print design with a Tool Number (Logo).

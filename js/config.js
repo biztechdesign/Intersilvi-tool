@@ -58,7 +58,7 @@ PX.config = {
     { id: 'inner', name: 'Inner rosette', type: 'ring', radius: 142, arcRadius: 108, colour: '#d9a038' },
     { id: 'disc', name: 'Centre disc', type: 'disc', radius: 86, colour: '#f7f6f6' },
     { id: 'centre', name: 'Centre ribbon', type: 'ribbon', colour: '#d9a038',
-      shape: 'M228 250H372L405 1215L352 1165L300 1215L248 1165L195 1215Z', box: { x: 300, y: 690, w: 130, h: 640 } },
+      shape: 'M228 250H372L405 1215L352 1165L300 1215L248 1165L195 1215Z', box: { x: 300, y: 690, w: 130, h: 640 }, textLength: 670 },
     { id: 'sideL', name: 'Side ribbon (left)', type: 'ribbon', colour: '#0a4fd0',
       shape: 'M185 250H300L205 1190L158 1140L75 1180Z', box: { x: 165, y: 830, w: 80, h: 420 } },
     { id: 'sideR', name: 'Side ribbon (right)', type: 'ribbon', colour: '#0a4fd0',

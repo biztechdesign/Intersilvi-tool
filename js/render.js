@@ -150,13 +150,47 @@
     return p.type === 'ribbon' ? Math.max(top, CY + part('outer').radius + 8) : top;
   };
 
-  /* Fits stacked text i of a part. Text 1 leaves room for the logo and motifs it is stacked with. */
-  function fitStackedOn(p, d, i) {
-    const box = boxOf(p);
-    if (i || p.type !== 'ribbon') return fitStacked(d.texts[i], box);
-    const others = (d.logo ? logoHeight(p, d) + gapOf(p) : 0) + (d.motifs.length ? motifMm(p) * C.unitsPerMm + gapOf(p) : 0);
-    const room = box.y + box.h / 2 - visibleTop(p) - others;
-    return fitStacked(d.texts[i], box, Math.min(box.h * 0.8, Math.max(box.h * 0.3, room)));
+  /* Stacked text can be as long as the part of the ribbon that can be seen. */
+  const fitStackedOn = (p, t) => fitStacked(t, boxOf(p), p.textLength);
+
+  /* Gives the items of a part their first places: logo, Text 1 and motifs below each other, made
+     smaller if they do not fit. Every item then keeps its own place (dx, dy from the middle of the
+     part's box), so changing one never moves another. Also converts designs saved before that:
+     their offsets were counted from these places. */
+  function arrange(p, d) {
+    if (p.type === 'ring') return;
+    const box = boxOf(p), gap = gapOf(p), first = d.texts[0]?.value.trim() ? d.texts[0] : null;
+    const motifH = motifMm(p) * C.unitsPerMm;
+    const fitOf = (t, i) => {
+      if (t.orientation !== 'stacked') { const f = fitText(t, box.w); return { ...f, height: f.size * 1.15 * f.lines.length }; }
+      if (i || p.type !== 'ribbon') return fitStacked(t, box);
+      const others = (d.logo ? logoHeight(p, d) + gap : 0) + (d.motifs.length ? motifH + gap : 0);
+      return fitStacked(t, box, Math.min(box.h * 0.8, Math.max(box.h * 0.3, box.y + box.h / 2 - visibleTop(p) - others)));
+    };
+    const fits = d.texts.map(fitOf);
+    const stack = [];
+    if (d.logo) stack.push({ items: [d.logo], h: logoHeight(p, d) });
+    if (first) stack.push({ items: [first], h: fits[0].height });
+    if (d.motifs.length) stack.push({ items: d.motifs, h: motifH });
+    const total = stack.reduce((s, i) => s + i.h, 0) + gap * (stack.length - 1);
+    const k = Math.min(1, box.h / Math.max(total, 1));
+    let y = box.y - total / 2, textY = 0;
+    if (p.type === 'ribbon' && k === 1 && first?.orientation === 'stacked') y = Math.max(y, visibleTop(p));
+    const place = (item, dy) => { item.dx = Math.round(item.dx * k); item.dy = Math.round((item.dy + dy) * k); };
+    for (const s of stack) {
+      const dy = y + s.h / 2 - box.y;
+      y += s.h + gap;
+      if (s.items[0] === first) textY = dy;
+      for (const item of s.items) place(item, dy);
+    }
+    d.texts.forEach((t, i) => {
+      if (t !== first) place(t, textY);
+      if (k < 1 || fits[i].shrunk) t.size = Math.max(3, Math.floor(fits[i].size * k / C.unitsPerMm));
+    });
+    if (k < 1) {
+      if (d.logo) d.logo.size = Math.max(5, Math.floor(logoHeight(p, d) * k / C.unitsPerMm));
+      for (const m of d.motifs) m.size = Math.max(5, Math.floor(m.size * k));
+    }
   }
 
   const textAttrs = (t, size, fill) =>
@@ -186,75 +220,38 @@
     return out;
   }
 
-  /* Disc, ribbons and bands: logo, texts and motifs stacked and centred in the part's box. */
+  /* Disc, ribbons and bands: every item has its own place, counted from the middle of the part's box. */
   function boxContent(p, d, uid) {
     const box = boxOf(p);
     const fill = inkFill(d, uid);
-    const items = [];
-
-    if (d.logo) {
-      const size = logoHeight(p, d);
-      items.push({ kind: 'logo', data: d.logo, h: size, draw: (x, y) => logoSvg(d, x, y, size, uid, `${uid}-m-${p.id}`) });
-    }
-    const stackedItem = (t, index) => {
-      const fit = fitStackedOn(p, d, index);
-      return {
-        kind: 'text', data: t, index, h: fit.height,
-        draw: (x, y) => {
-          let left = x - fit.width / 2, out = '';
-          for (const c of fit.columns) {
-            const cx = left + c.width * fit.size / 2, spare = fit.height - c.height * fit.size;
-            // Left, centre and right alignment become top, middle and bottom.
-            const top = y - fit.height / 2 + spare * { left: 0, center: 0.5, right: 1 }[t.align];
-            for (const r of c.rows) {
-              if (!r.space) out += `<tspan x="${cx.toFixed(1)}" y="${(top + (r.top + 0.84) * fit.size).toFixed(1)}">${esc(r.char)}</tspan>`;
-            }
-            left += (c.width + STACK_GAP) * fit.size;
-          }
-          return `<g transform="rotate(${t.rotate} ${x} ${y})"><text ${textAttrs(t, fit.size, fill)} text-anchor="middle">${out}</text></g>`;
+    const { x, y } = box;
+    const stackedText = t => {
+      const fit = fitStackedOn(p, t);
+      let left = x - fit.width / 2, out = '';
+      for (const c of fit.columns) {
+        const cx = left + c.width * fit.size / 2, spare = fit.height - c.height * fit.size;
+        // Left, centre and right alignment become top, middle and bottom.
+        const top = y - fit.height / 2 + spare * { left: 0, center: 0.5, right: 1 }[t.align];
+        for (const r of c.rows) {
+          if (!r.space) out += `<tspan x="${cx.toFixed(1)}" y="${(top + (r.top + 0.84) * fit.size).toFixed(1)}">${esc(r.char)}</tspan>`;
         }
-      };
+        left += (c.width + STACK_GAP) * fit.size;
+      }
+      return `<g transform="rotate(${t.rotate} ${x} ${y})"><text ${textAttrs(t, fit.size, fill)} text-anchor="middle">${out}</text></g>`;
     };
-    const textItem = (t, index) => {
-      if (t.orientation === 'stacked') return stackedItem(t, index);
+    const lineText = t => {
       const fit = fitText(t, box.w);
       const lh = fit.size * 1.15;
       const block = lh * fit.lines.length;
-      return {
-        kind: 'text', data: t, index, h: block,
-        draw: (x, y) => {
-          const anchor = { left: 'start', center: 'middle', right: 'end' }[t.align];
-          const tx = x + (t.align === 'left' ? -box.w / 2 : t.align === 'right' ? box.w / 2 : 0);
-          return `<g transform="rotate(${t.rotate} ${x} ${y})"><text ${textAttrs(t, fit.size, fill)} text-anchor="${anchor}">` +
-            fit.lines.map((l, i) => `<tspan x="${tx}" y="${(y - block / 2 + lh * i + lh * 0.76).toFixed(1)}">${esc(l) || ' '}</tspan>`).join('') +
-            '</text></g>';
-        }
-      };
+      const anchor = { left: 'start', center: 'middle', right: 'end' }[t.align];
+      const tx = x + (t.align === 'left' ? -box.w / 2 : t.align === 'right' ? box.w / 2 : 0);
+      return `<g transform="rotate(${t.rotate} ${x} ${y})"><text ${textAttrs(t, fit.size, fill)} text-anchor="${anchor}">` +
+        fit.lines.map((l, i) => `<tspan x="${tx}" y="${(y - block / 2 + lh * i + lh * 0.76).toFixed(1)}">${esc(l) || ' '}</tspan>`).join('') +
+        '</text></g>';
     };
-    // Only Text 1 takes a place in the stack, so adding a text never moves the other items.
-    // Further texts start at Text 1's place, each with its own offset.
-    const first = d.texts[0]?.value.trim() ? textItem(d.texts[0], 0) : null;
-    if (first) items.push(first);
-    if (d.motifs.length) {
-      items.push({ kind: 'motif', h: motifMm(p) * C.unitsPerMm, draw: (x, y) => motifsSvg(p, d, x, y, uid) });
-    }
-    const more = d.texts.map((t, i) => i && t.value.trim() ? textItem(t, i) : null).filter(Boolean);
-    if (!items.length && !more.length) return '';
-
-    const gap = gapOf(p);
-    const total = items.reduce((s, i) => s + i.h, 0) + gap * (items.length - 1);
-    const k = Math.min(1, box.h / Math.max(total, 1));
-    let y = box.y - total / 2, textY = box.y;
-    if (p.type === 'ribbon' && k === 1 && first?.data.orientation === 'stacked') y = Math.max(y, visibleTop(p));
-    let placed = items.map(item => {
-      const cy = y + item.h / 2;
-      y += item.h + gap;
-      if (item === first) textY = cy;
-      const drawn = item.draw(box.x, cy);
-      return item.kind === 'motif' ? drawn : movable(item.kind, p.id, item.data, drawn, item.index);
-    }).join('');
-    placed += more.map(item => movable('text', p.id, item.data, item.draw(box.x, textY), item.index)).join('');
-    return k < 1 ? `<g transform="translate(${box.x} ${box.y}) scale(${k.toFixed(3)}) translate(${-box.x} ${-box.y})">${placed}</g>` : placed;
+    const texts = d.texts.map((t, i) => t.value.trim() ? movable('text', p.id, t, t.orientation === 'stacked' ? stackedText(t) : lineText(t), i) : '');
+    return (d.logo ? movable('logo', p.id, d.logo, logoSvg(d, x, y, logoHeight(p, d), uid, `${uid}-m-${p.id}`)) : '') +
+      (texts[0] || '') + motifsSvg(p, d, x, y, uid) + texts.slice(1).join('');
   }
 
   function tiled(p, d, uid) {
@@ -309,5 +306,5 @@
     return `<svg viewBox="${view}" aria-hidden="true"><defs>${satin(`${uid}-f-${p.id}`, colour)}</defs>${partShape(p, colour, uid)}</svg>`;
   }
 
-  PX.render = { svg, partThumb, fitText, fitStackedOn, esc, motifMm, isGlitter, centre: { x: CX, y: CY } };
+  PX.render = { svg, partThumb, fitText, fitStackedOn, arrange, esc, motifMm, isGlitter, centre: { x: CX, y: CY } };
 })();
