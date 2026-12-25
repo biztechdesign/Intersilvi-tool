@@ -242,10 +242,12 @@ input[type=range], input[type=checkbox], input[type=radio] { accent-color: var(-
 input[type=color] { height: var(--ctl-md); padding: 2px; border-radius: var(--ds-radius-md); border: 1px solid var(--ds-color-line-input); }
 
 /* Swatches and icon pickers */
-.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; margin-top: 8px; }
-.swatch { padding: 4px; border-color: transparent; }
-.swatch i { display: block; height: 36px; border-radius: var(--ds-radius-sm); border: 1px solid rgb(11 29 64 / 0.12); }
-.swatch span { font-size: 11px; color: var(--ds-color-fg-secondary); }
+/* 82px keeps nearly all Swedish, German, Norwegian and Danish colour names from breaking inside a word. */
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 6px; margin-top: 8px; }
+/* Content starts at the top, so swatches stay in line when a name takes two lines. Long words break instead of sticking out. */
+.swatch { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; min-width: 0; padding: 4px; border-color: transparent; }
+.swatch i { display: block; flex: none; height: 36px; border-radius: var(--ds-radius-sm); border: 1px solid rgb(11 29 64 / 0.12); }
+.swatch span { margin-top: 3px; overflow-wrap: anywhere; hyphens: auto; font-size: 11px; line-height: 1.25; color: var(--ds-color-fg-secondary); }
 .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
 .icon { aspect-ratio: 1; padding: 7px; }
 .icon svg { width: 100%; height: 100%; fill: var(--ds-color-fg); }
